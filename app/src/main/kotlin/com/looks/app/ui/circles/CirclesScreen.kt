@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun CirclesScreen(
   onBack: () -> Unit,
+  onOpenMap: (CircleSummary) -> Unit,
   modifier: Modifier = Modifier,
   viewModel: CirclesViewModel = viewModel { CirclesViewModel(CirclesRepository()) },
 ) {
@@ -94,6 +95,7 @@ fun CirclesScreen(
           onLeave = viewModel::leaveCircle,
           onRemove = viewModel::removeMember,
           onDismissInvite = viewModel::dismissInvite,
+          onOpenMap = { onOpenMap(state.selected!!) },
         )
       }
     }
@@ -197,6 +199,7 @@ private fun CircleDetail(
   onLeave: () -> Unit,
   onRemove: (String) -> Unit,
   onDismissInvite: () -> Unit,
+  onOpenMap: () -> Unit,
 ) {
   val circle = state.selected ?: return
   val invite = state.invite
@@ -281,6 +284,14 @@ private fun CircleDetail(
     }
 
     Spacer(Modifier.height(4.dp))
+
+    Button(
+      onClick = onOpenMap,
+      enabled = !state.busy,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Text("Live map")
+    }
 
     OutlinedButton(
       onClick = onLeave,

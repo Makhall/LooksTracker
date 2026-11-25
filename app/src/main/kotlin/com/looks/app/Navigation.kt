@@ -19,6 +19,7 @@ import com.looks.app.auth.FirebaseAuthRepository
 import com.looks.app.feature.auth.AuthScreen
 import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.home.HomeScreen
+import com.looks.app.ui.map.LiveMapScreen
 
 @Composable
 fun MainNavigation(
@@ -83,7 +84,17 @@ private fun SignedInNavigation(
           )
         }
         entry<Circles> {
-          CirclesScreen(onBack = { backStack.removeLastOrNull() })
+          CirclesScreen(
+            onBack = { backStack.removeLastOrNull() },
+            onOpenMap = { circle -> backStack.add(LiveMap(circle.id, circle.name)) },
+          )
+        }
+        entry<LiveMap> { key ->
+          LiveMapScreen(
+            circleId = key.circleId,
+            circleName = key.circleName,
+            onBack = { backStack.removeLastOrNull() },
+          )
         }
       },
   )

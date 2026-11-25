@@ -1,6 +1,47 @@
 {
   "rules": {
     ".read": false,
-    ".write": false
+    ".write": false,
+
+    "access": {
+      "$circleId": {
+        ".read": false,
+        ".write": false,
+        "$uid": {
+          ".read": false,
+          ".write": false
+        }
+      }
+    },
+
+    "sharePrefs": {
+      "$circleId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('access').child($circleId).child($uid).exists()",
+          ".validate": "newData.hasChildren(['liveEnabled', 'expiresAtMs', 'updatedAtMs']) && newData.child('liveEnabled').isBoolean() && newData.child('expiresAtMs').isNumber() && newData.child('updatedAtMs').isNumber()"
+        }
+      }
+    },
+
+    "live": {
+      "$circleId": {
+        "$uid": {
+          ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists() && (auth.uid === $uid || (root.child('sharePrefs').child($circleId).child($uid).child('liveEnabled').val() === true && (root.child('sharePrefs').child($circleId).child($uid).child('expiresAtMs').val() === 0 || root.child('sharePrefs').child($circleId).child($uid).child('expiresAtMs').val() > now)))",
+          ".write": "auth != null && auth.uid === $uid && root.child('access').child($circleId).child($uid).exists() && (root.child('sharePrefs').child($circleId).child($uid).child('liveEnabled').val() === true || !newData.exists())",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'accuracyM', 'batteryPct', 'motion', 'updatedAtMs', 'seq']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('accuracyM').isNumber() && newData.child('accuracyM').val() >= 0 && newData.child('accuracyM').val() <= 10000 && newData.child('batteryPct').isNumber() && newData.child('batteryPct').val() >= 0 && newData.child('batteryPct').val() <= 100 && newData.child('motion').isString() && newData.child('updatedAtMs').isNumber() && newData.child('seq').isNumber()"
+        }
+      }
+    },
+
+    "presence": {
+      "$circleId": {
+        "$uid": {
+          ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
+          ".write": "auth != null && auth.uid === $uid && root.child('access').child($circleId).child($uid).exists()",
+          ".validate": "newData.hasChildren(['connected', 'lastSeenAtMs']) && newData.child('connected').isBoolean() && newData.child('lastSeenAtMs').isNumber()"
+        }
+      }
+    }
   }
 }

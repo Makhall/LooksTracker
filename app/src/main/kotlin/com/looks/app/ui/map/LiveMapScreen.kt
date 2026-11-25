@@ -1,0 +1,399 @@
+package com.looks.app.ui.map
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.looks.app.data.LiveLocation
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+import kotlin.math.roundToInt
+
+private const val SOURCE_ID = "members-source"
+private const val LAYER_ID = "members-layer"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiveMapScreen(
+  circleId: String,
+  circleName: String,
+  onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val context = LocalContext.current
+  val appContext = context.applicationContext
+  val vm: LiveMapViewModel = viewModel(key = "live-map-$circleId") {
+    LiveMapViewModel(circleId, appContext)
+  }
+  val state by vm.uiState.collectAsStateWithLifecycle()
+
+  val permissionLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestMultiplePermissions(),
+  ) {
+    val fine = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_COARSE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    if (fine || coarse) {
+      vm.setSharing(true)
+    } else {
+      vm.showError("Location permission is required to share your position.")
+    }
+  }
+
+  val onToggle: (Boolean) -> Unit = { enabled ->
+    if (!enabled) {
+      vm.setSharing(false)
+    } else {
+      val fine = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED
+      val coarse = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED
+      val notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.POST_NOTIFICATIONS,
+      ) == PackageManager.PERMISSION_GRANTED
+
+      if (fine && coarse && notifications) {
+        vm.setSharing(true)
+      } else {
+        val requested = buildList {
+          if (!fine) add(Manifest.permission.ACCESS_FINE_LOCATION)
+          if (!coarse) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+          if (!notifications) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permissionLauncher.launch(requested.toTypedArray())
+      }
+    }
+  }
+
+  val mapView = remember { MapView(context).apply { onCreate(null) } }
+  var map by remember { mutableStateOf<MapLibreMap?>(null) }
+  var styleReady by remember { mutableStateOf(false) }
+
+  DisposableEffect(mapView) {
+    mapView.onStart()
+    mapView.onResume()
+    onDispose {
+      mapView.onPause()
+      mapView.onStop()
+      mapView.onDestroy()
+    }
+  }
+
+  LaunchedEffect(mapView) {
+    mapView.getMapAsync { mapLibreMap ->
+      map = mapLibreMap
+      val density = mapView.resources.displayMetrics.density
+      mapLibreMap.uiSettings.setAttributionMargins(
+        (12 * density).toInt(),
+        0,
+        0,
+        (210 * density).toInt(),
+      )
+      mapLibreMap.uiSettings.setAttributionEnabled(true)
+      mapLibreMap.setStyle(Style.Builder().fromUri("asset://osm_style.json")) { style ->
+        style.addSource(
+          GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+        )
+        style.addLayer(
+          CircleLayer(LAYER_ID, SOURCE_ID).withProperties(
+            PropertyFactory.circleColor(Expression.get("color")),
+            PropertyFactory.circleRadius(8f),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+          ),
+        )
+        styleReady = true
+      }
+    }
+  }
+
+  val focus = state.members.firstOrNull { it.isSelf }?.location
+    ?: state.members.firstOrNull { it.location != null }?.location
+
+  LaunchedEffect(state.members, styleReady) {
+    if (!styleReady) return@LaunchedEffect
+    val style = map?.style ?: return@LaunchedEffect
+    val features = state.members.mapNotNull { member ->
+      val location = member.location ?: return@mapNotNull null
+      Feature.fromGeometry(Point.fromLngLat(location.lng, location.lat)).apply {
+        addStringProperty("color", if (member.isSelf) "#1E88E5" else "#2E7D32")
+      }
+    }
+    style.getSourceAs<GeoJsonSource>(SOURCE_ID)
+      ?.setGeoJson(FeatureCollection.fromFeatures(features))
+  }
+
+  var centered by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(styleReady, focus) {
+    if (styleReady && !centered && focus != null) {
+      map?.animateCamera(
+        CameraUpdateFactory.newLatLngZoom(LatLng(focus.lat, focus.lng), 14.0),
+      )
+      centered = true
+    }
+  }
+
+  Scaffold(
+    modifier = modifier,
+    topBar = {
+      TopAppBar(
+        title = { Text(circleName) },
+        navigationIcon = {
+          TextButton(onClick = onBack) { Text("Back") }
+        },
+      )
+    },
+  ) { innerPadding ->
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(innerPadding),
+    ) {
+      AndroidView(
+        factory = { mapView },
+        modifier = Modifier.fillMaxSize(),
+      )
+
+      if (state.loading) {
+        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+      }
+
+      Card(
+        modifier = Modifier
+          .align(Alignment.TopCenter)
+          .fillMaxWidth()
+          .padding(12.dp),
+      ) {
+        Column(
+          modifier = Modifier.padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text("Share my location", style = MaterialTheme.typography.titleSmall)
+              Text(
+                text = if (state.sharing) {
+                  "On - visible to this circle"
+                } else {
+                  "Off - you are not sharing"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.sharing) {
+                  MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                },
+              )
+            }
+            Switch(
+              checked = state.sharing,
+              onCheckedChange = onToggle,
+              enabled = !state.busy,
+            )
+          }
+          val error = state.error
+          if (error != null) {
+            Text(
+              text = error,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.error,
+            )
+          }
+          val message = state.message
+          if (message != null) {
+            Text(
+              text = message,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+      }
+
+      FloatingActionButton(
+        onClick = {
+          focus?.let {
+            map?.animateCamera(
+              CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lng), 14.0),
+            )
+          }
+        },
+        modifier = Modifier
+          .align(Alignment.BottomEnd)
+          .padding(end = 16.dp, bottom = 196.dp),
+      ) {
+        Text("◎")
+      }
+
+      Text(
+        text = "© OpenStreetMap contributors",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+          .align(Alignment.BottomStart)
+          .padding(start = 12.dp, bottom = 188.dp)
+          .background(Color.White.copy(alpha = 0.82f))
+          .padding(horizontal = 4.dp, vertical = 2.dp),
+      )
+
+      Card(
+        modifier = Modifier
+          .align(Alignment.BottomCenter)
+          .fillMaxWidth()
+          .padding(12.dp),
+      ) {
+        Column(
+          modifier = Modifier.padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text("Members", style = MaterialTheme.typography.titleSmall)
+          if (state.members.isEmpty()) {
+            Text(
+              text = "No members found.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              items(state.members, key = { it.uid }) { member ->
+                MemberCard(member = member, now = state.now)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MemberCard(member: MemberLive, now: Long) {
+  Card(modifier = Modifier.width(200.dp)) {
+    Column(
+      modifier = Modifier.padding(10.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+          modifier = Modifier
+            .size(9.dp)
+            .background(
+              color = if (member.isSelf) Color(0xFF1E88E5) else Color(0xFF2E7D32),
+              shape = CircleShape,
+            ),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+          text = member.displayName + if (member.isSelf) " (you)" else "",
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+
+      val location = member.location
+      if (location == null) {
+        Text(
+          text = "Not sharing a location",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        val ageSeconds = ((now - location.updatedAtMs) / 1000).coerceAtLeast(0)
+        Text(
+          text = ageLabel(ageSeconds),
+          style = MaterialTheme.typography.bodySmall,
+          color = if (ageSeconds > 120) {
+            MaterialTheme.colorScheme.error
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
+        )
+        Text(
+          text = "Accuracy ±${location.accuracyM.roundToInt()} m",
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          text = "Battery ${location.batteryPct}%" +
+            if (location.charging) " (charging)" else "",
+          style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+          text = location.motion,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+  }
+}
+
+private fun ageLabel(seconds: Long): String = when {
+  seconds < 10 -> "Updated just now"
+  seconds < 60 -> "Updated ${seconds}s ago"
+  seconds < 3600 -> "Updated ${seconds / 60}m ago"
+  else -> "Updated ${seconds / 3600}h ago"
+}

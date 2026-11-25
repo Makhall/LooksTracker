@@ -58,6 +58,7 @@ dependencies {
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.auth)
   implementation(libs.firebase.firestore)
+  implementation(libs.firebase.database)
 
   // Google sign-in via Credential Manager
   implementation(libs.androidx.credentials)
@@ -66,6 +67,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.okhttp)
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.maplibre)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

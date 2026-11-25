@@ -15,7 +15,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { get, ref, set } from 'firebase/database';
+import { get, ref, remove, set } from 'firebase/database';
 
 let testEnv;
 
@@ -147,5 +147,106 @@ describe('realtime database denies everything in P2', () => {
   it('denies anonymous writes', async () => {
     const db = testEnv.unauthenticatedContext().database();
     await assertFails(set(ref(db, 'live/c1/alice'), { lat: 1, lng: 2 }));
+  });
+});
+
+describe('live location rules', () => {
+  const payload = {
+    lat: -6.2,
+    lng: 106.8,
+    accuracyM: 20,
+    batteryPct: 80,
+    motion: 'still',
+    updatedAtMs: Date.now(),
+    seq: 1,
+  };
+
+  const prefs = (overrides = {}) => ({
+    liveEnabled: true,
+    expiresAtMs: 0,
+    updatedAtMs: Date.now(),
+    ...overrides,
+  });
+
+  async function seedAccess(circleId, uids) {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      for (const uid of uids) {
+        await set(ref(ctx.database(), `access/${circleId}/${uid}`), {
+          role: 'member',
+          joinedAt: Date.now(),
+        });
+      }
+    });
+  }
+
+  it('lets a sharing member publish and other members read', async () => {
+    const circle = 'p4a';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs()));
+    await assertSucceeds(set(ref(a, `live/${circle}/alice`), payload));
+    await assertSucceeds(get(ref(b, `live/${circle}/alice`)));
+  });
+
+  it('hides live data when sharing is paused', async () => {
+    const circle = 'p4b';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs()));
+    await assertSucceeds(set(ref(a, `live/${circle}/alice`), payload));
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs({ liveEnabled: false })));
+    await assertFails(get(ref(b, `live/${circle}/alice`)));
+  });
+
+  it('hides live data after the share expires', async () => {
+    const circle = 'p4c';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs({ expiresAtMs: 1 })));
+    await assertSucceeds(set(ref(a, `live/${circle}/alice`), payload));
+    await assertFails(get(ref(b, `live/${circle}/alice`)));
+  });
+
+  it('denies non-members and cross-user writes', async () => {
+    const circle = 'p4d';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const outsider = testEnv.authenticatedContext('mallory').database();
+
+    await assertFails(get(ref(outsider, `live/${circle}/alice`)));
+    await assertFails(set(ref(a, `live/${circle}/bob`), payload));
+    await assertFails(set(ref(a, `access/${circle}/mallory`), { role: 'member' }));
+  });
+
+  it('allows deleting the live node after disabling sharing', async () => {
+    const circle = 'p4e';
+    await seedAccess(circle, ['alice']);
+    const a = testEnv.authenticatedContext('alice').database();
+
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs()));
+    await assertSucceeds(set(ref(a, `live/${circle}/alice`), payload));
+    await assertSucceeds(set(ref(a, `sharePrefs/${circle}/alice`), prefs({ liveEnabled: false })));
+    await assertSucceeds(remove(ref(a, `live/${circle}/alice`)));
+  });
+
+  it('controls presence per member', async () => {
+    const circle = 'p4f';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(
+      set(ref(a, `presence/${circle}/alice`), { connected: true, lastSeenAtMs: Date.now() }),
+    );
+    await assertSucceeds(get(ref(b, `presence/${circle}/alice`)));
+    await assertFails(
+      set(ref(a, `presence/${circle}/bob`), { connected: true, lastSeenAtMs: Date.now() }),
+    );
   });
 });

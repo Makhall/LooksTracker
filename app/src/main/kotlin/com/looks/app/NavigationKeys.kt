@@ -6,3 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object Main : NavKey
 
 @Serializable data object Circles : NavKey
+
+@Serializable data class LiveMap(val circleId: String, val circleName: String) : NavKey
