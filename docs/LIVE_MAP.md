@@ -50,7 +50,8 @@ item.
 ## Map
 
 - MapLibre Native `13.7.1`, OSM raster style in `assets/osm_style.json`.
-- Members are drawn as GeoJSON circles (blue = you, green = others).
+- Members are drawn as GeoJSON points (blue = you, green = others) with
+  meter-accurate accuracy fills generated as 64-point polygons.
 - Member cards show freshness, accuracy, battery, charging and motion.
 - "Not sharing a location" is shown when a member has no readable live node.
 - Visible "© OpenStreetMap contributors" label plus MapLibre attribution.
@@ -77,7 +78,6 @@ Screenshots: `map-a2.png`, `map-b1.png` (local UAT artifacts, not committed).
 
 - Fixed 10 s GPS request; no moving/still 10/30 s switching yet.
 - No 5 s viewer boost, no boost TTL, no viewer sessions.
-- No accuracy rings on the map (accuracy shown in the card).
 - No history recording, route replay, or temporary sharing expiry UI.
 - No thermal/low-battery downgrade.
 - OSM public tiles are for small family use with attribution; monitor the tile

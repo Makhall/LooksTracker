@@ -55,15 +55,21 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private const val SOURCE_ID = "members-source"
 private const val LAYER_ID = "members-layer"
+private const val ACCURACY_SOURCE_ID = "accuracy-source"
+private const val ACCURACY_LAYER_ID = "accuracy-layer"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,6 +161,16 @@ fun LiveMapScreen(
       mapLibreMap.uiSettings.setAttributionEnabled(true)
       mapLibreMap.setStyle(Style.Builder().fromUri("asset://osm_style.json")) { style ->
         style.addSource(
+          GeoJsonSource(ACCURACY_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+        )
+        style.addLayer(
+          FillLayer(ACCURACY_LAYER_ID, ACCURACY_SOURCE_ID).withProperties(
+            PropertyFactory.fillColor(Expression.get("color")),
+            PropertyFactory.fillOpacity(0.12f),
+            PropertyFactory.fillOutlineColor(Expression.get("color")),
+          ),
+        )
+        style.addSource(
           GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
         )
         style.addLayer(
@@ -176,6 +192,7 @@ fun LiveMapScreen(
   LaunchedEffect(state.members, styleReady) {
     if (!styleReady) return@LaunchedEffect
     val style = map?.style ?: return@LaunchedEffect
+
     val features = state.members.mapNotNull { member ->
       val location = member.location ?: return@mapNotNull null
       Feature.fromGeometry(Point.fromLngLat(location.lng, location.lat)).apply {
@@ -184,6 +201,17 @@ fun LiveMapScreen(
     }
     style.getSourceAs<GeoJsonSource>(SOURCE_ID)
       ?.setGeoJson(FeatureCollection.fromFeatures(features))
+
+    val accuracyFeatures = state.members.mapNotNull { member ->
+      val location = member.location ?: return@mapNotNull null
+      Feature.fromGeometry(
+        accuracyPolygon(location.lat, location.lng, location.accuracyM.coerceAtLeast(5.0)),
+      ).apply {
+        addStringProperty("color", if (member.isSelf) "#1E88E5" else "#2E7D32")
+      }
+    }
+    style.getSourceAs<GeoJsonSource>(ACCURACY_SOURCE_ID)
+      ?.setGeoJson(FeatureCollection.fromFeatures(accuracyFeatures))
   }
 
   var centered by rememberSaveable { mutableStateOf(false) }
@@ -396,4 +424,14 @@ private fun ageLabel(seconds: Long): String = when {
   seconds < 60 -> "Updated ${seconds}s ago"
   seconds < 3600 -> "Updated ${seconds / 60}m ago"
   else -> "Updated ${seconds / 3600}h ago"
+}
+
+private fun accuracyPolygon(lat: Double, lng: Double, radiusMeters: Double): Polygon {
+  val ring = (0 until 64).map { index ->
+    val angle = 2.0 * Math.PI * index / 64.0
+    val dLat = radiusMeters * cos(angle) / 111_320.0
+    val dLng = radiusMeters * sin(angle) / (111_320.0 * cos(Math.toRadians(lat)))
+    Point.fromLngLat(lng + dLng, lat + dLat)
+  }
+  return Polygon.fromLngLats(listOf(ring + ring.first()))
 }
