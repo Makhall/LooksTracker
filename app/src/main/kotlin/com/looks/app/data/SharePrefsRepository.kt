@@ -24,6 +24,7 @@ data class LiveLocation(
   val motion: String,
   val updatedAtMs: Long,
   val seq: Long,
+  val degraded: Boolean = false,
 )
 
 class SharePrefsRepository(
@@ -86,6 +87,7 @@ fun DataSnapshot.toLiveLocation(): LiveLocation? {
   val motion = child("motion").getValue(String::class.java) ?: "unknown"
   val updatedAt = (child("updatedAtMs").value as? Number)?.toLong() ?: 0L
   val seq = (child("seq").value as? Number)?.toLong() ?: 0L
+  val degraded = child("degraded").getValue(Boolean::class.java) ?: false
 
   return LiveLocation(
     lat = lat,
@@ -96,5 +98,6 @@ fun DataSnapshot.toLiveLocation(): LiveLocation? {
     motion = motion,
     updatedAtMs = updatedAt,
     seq = seq,
+    degraded = degraded,
   )
 }

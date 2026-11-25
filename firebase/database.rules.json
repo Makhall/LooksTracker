@@ -42,6 +42,16 @@
           ".validate": "newData.hasChildren(['connected', 'lastSeenAtMs']) && newData.child('connected').isBoolean() && newData.child('lastSeenAtMs').isNumber()"
         }
       }
+    },
+
+    "viewerSessions": {
+      "$circleId": {
+        ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
+        "$viewerUid": {
+          ".write": "auth != null && auth.uid === $viewerUid && root.child('access').child($circleId).child($viewerUid).exists()",
+          ".validate": "newData.hasChildren(['expiresAtMs', 'startedAtMs']) && newData.child('expiresAtMs').isNumber() && newData.child('startedAtMs').isNumber()"
+        }
+      }
     }
   }
 }

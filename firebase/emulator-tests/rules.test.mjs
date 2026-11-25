@@ -250,3 +250,40 @@ describe('live location rules', () => {
     );
   });
 });
+
+describe('viewer sessions', () => {
+  async function seedAccess(circleId, uids) {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      for (const uid of uids) {
+        await set(ref(ctx.database(), `access/${circleId}/${uid}`), {
+          role: 'member',
+          joinedAt: Date.now(),
+        });
+      }
+    });
+  }
+
+  it('lets a member publish a session and peers read it', async () => {
+    const circle = 'p5a';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+    const session = { startedAtMs: Date.now(), expiresAtMs: Date.now() + 120_000 };
+
+    await assertSucceeds(set(ref(a, `viewerSessions/${circle}/alice`), session));
+    await assertSucceeds(get(ref(b, `viewerSessions/${circle}/alice`)));
+  });
+
+  it('denies cross-user writes and non-member reads', async () => {
+    const circle = 'p5b';
+    await seedAccess(circle, ['alice', 'bob']);
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+    const outsider = testEnv.authenticatedContext('mallory').database();
+    const session = { startedAtMs: Date.now(), expiresAtMs: Date.now() + 120_000 };
+
+    await assertSucceeds(set(ref(a, `viewerSessions/${circle}/alice`), session));
+    await assertFails(set(ref(b, `viewerSessions/${circle}/alice`), session));
+    await assertFails(get(ref(outsider, `viewerSessions/${circle}/alice`)));
+  });
+});

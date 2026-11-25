@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +48,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.FirebaseDatabase
 import com.looks.app.data.LiveLocation
+import com.looks.app.tracking.TrackingState
+import com.looks.app.tracking.TrackingStatusMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -85,6 +92,32 @@ fun LiveMapScreen(
     LiveMapViewModel(circleId, appContext)
   }
   val state by vm.uiState.collectAsStateWithLifecycle()
+  val tracking by TrackingState.status.collectAsStateWithLifecycle()
+
+  val scope = rememberCoroutineScope()
+  val viewerUid = FirebaseAuth.getInstance().currentUser?.uid
+  val viewerSession = remember(circleId, viewerUid) {
+    viewerUid?.let {
+      FirebaseDatabase.getInstance().getReference("viewerSessions/$circleId/$it")
+    }
+  }
+
+  // Explicit foreground viewer session, refreshed for at most two minutes.
+  DisposableEffect(viewerSession) {
+    val job = scope.launch {
+      while (true) {
+        val now = System.currentTimeMillis()
+        viewerSession?.setValue(
+          mapOf("startedAtMs" to now, "expiresAtMs" to now + 120_000),
+        )
+        delay(60_000)
+      }
+    }
+    onDispose {
+      job.cancel()
+      viewerSession?.removeValue()
+    }
+  }
 
   val permissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions(),
@@ -263,16 +296,18 @@ fun LiveMapScreen(
             Column(modifier = Modifier.weight(1f)) {
               Text("Share my location", style = MaterialTheme.typography.titleSmall)
               Text(
-                text = if (state.sharing) {
-                  "On - visible to this circle"
-                } else {
-                  "Off - you are not sharing"
+                text = when {
+                  !state.sharing -> "Off - you are not sharing"
+                  tracking.mode == TrackingStatusMode.INTERRUPTED -> tracking.detail
+                  !tracking.running -> "Starting..."
+                  else -> tracking.detail
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.sharing) {
-                  MaterialTheme.colorScheme.primary
-                } else {
-                  MaterialTheme.colorScheme.onSurfaceVariant
+                color = when {
+                  tracking.mode == TrackingStatusMode.INTERRUPTED ->
+                    MaterialTheme.colorScheme.error
+                  state.sharing -> MaterialTheme.colorScheme.primary
+                  else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
               )
             }
@@ -414,6 +449,13 @@ private fun MemberCard(member: MemberLive, now: Long) {
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (location.degraded) {
+          Text(
+            text = "Power save",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.tertiary,
+          )
+        }
       }
     }
   }

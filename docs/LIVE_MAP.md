@@ -76,12 +76,13 @@ Screenshots: `map-a2.png`, `map-b1.png` (local UAT artifacts, not committed).
 
 ## Known limitations / next milestone (P5)
 
-- Fixed 10 s GPS request; no moving/still 10/30 s switching yet.
-- No 5 s viewer boost, no boost TTL, no viewer sessions.
+- Adaptive cadence, power save and viewer boost are implemented; see
+  `BACKGROUND.md`.
 - No history recording, route replay, or temporary sharing expiry UI.
-- No thermal/low-battery downgrade.
 - OSM public tiles are for small family use with attribution; monitor the tile
   policy and keep the style replaceable.
-- Background/screen-off behavior is best-effort and not yet tested; P5 owns it.
+- Screen-off behavior is tested as a short smoke run; a full battery evaluation
+  remains open.
 - Listener retry for non-sharing members is every 20 s (quota trade-off).
-- Device clock is trusted for `updatedAtMs` until server timestamps are added.
+- Device clock is trusted for freshness; `serverUpdatedAtMs` is recorded for
+  auditing only.
