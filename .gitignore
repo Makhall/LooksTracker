@@ -15,4 +15,8 @@
 local.properties
 firebase/emulator-tests/node_modules/
 .firebase/
+cloudflare-worker/node_modules/
+cloudflare-worker/.wrangler/
+cloudflare-worker/.dev.vars
+cloudflare-worker/dist/
 *-debug.log

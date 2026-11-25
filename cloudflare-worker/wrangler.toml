@@ -1,0 +1,11 @@
+name = "looks-worker"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "looks-b3c51"
+RTDB_URL = "https://looks-b3c51-default-rtdb.asia-southeast1.firebasedatabase.app"
+
+# Secret (never commit): GOOGLE_SERVICE_ACCOUNT_JSON
+#   wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON

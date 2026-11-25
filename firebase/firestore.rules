@@ -81,6 +81,11 @@ service cloud.firestore {
       }
     }
 
+    // Invite secrets are hashed and read only by the Worker (admin SDK).
+    match /invites/{inviteId} {
+      allow read, write: if false;
+    }
+
     // ---- Default deny ---------------------------------------------------------
     match /{document=**} {
       allow read, write: if false;

@@ -1,0 +1,121 @@
+package com.looks.app.data
+
+import com.google.firebase.auth.FirebaseAuth
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+object WorkerConfig {
+  const val BASE_URL = "https://looks-worker.siddiqmakhalli17.workers.dev"
+}
+
+class WorkerException(val status: Int, val code: String) : IOException("Worker $status: $code")
+
+@Serializable
+data class CircleCreated(
+  val circleId: String,
+  val name: String,
+  val role: String,
+)
+
+@Serializable
+data class InviteCreated(
+  val code: String,
+  val circleId: String,
+  val expiresAt: String,
+  val maxUses: Int,
+)
+
+@Serializable
+data class RedeemResult(
+  val circleId: String,
+  val circleName: String,
+  val role: String,
+  val alreadyMember: Boolean = false,
+)
+
+@Serializable
+private data class NameRequest(val name: String)
+
+@Serializable
+private data class InviteRequest(val maxUses: Int, val expiresHours: Int)
+
+@Serializable
+private data class CodeRequest(val code: String)
+
+class WorkerClient(
+  private val baseUrl: String = WorkerConfig.BASE_URL,
+  private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+  private val client: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(25, TimeUnit.SECONDS)
+    .build(),
+) {
+  private val json = Json { ignoreUnknownKeys = true }
+  private val mediaType = "application/json".toMediaType()
+
+  suspend fun createCircle(name: String): CircleCreated =
+    json.decodeFromString(
+      CircleCreated.serializer(),
+      post("/v1/circles", json.encodeToString(NameRequest.serializer(), NameRequest(name))),
+    )
+
+  suspend fun createInvite(
+    circleId: String,
+    maxUses: Int = 5,
+    expiresHours: Int = 24,
+  ): InviteCreated =
+    json.decodeFromString(
+      InviteCreated.serializer(),
+      post(
+        "/v1/circles/$circleId/invites",
+        json.encodeToString(InviteRequest.serializer(), InviteRequest(maxUses, expiresHours)),
+      ),
+    )
+
+  suspend fun redeem(code: String): RedeemResult =
+    json.decodeFromString(
+      RedeemResult.serializer(),
+      post("/v1/invites/redeem", json.encodeToString(CodeRequest.serializer(), CodeRequest(code))),
+    )
+
+  suspend fun leave(circleId: String) {
+    post("/v1/circles/$circleId/leave", "{}")
+  }
+
+  suspend fun removeMember(circleId: String, uid: String) {
+    post("/v1/circles/$circleId/members/$uid/remove", "{}")
+  }
+
+  private suspend fun post(path: String, body: String): String = withContext(Dispatchers.IO) {
+    val token = auth.currentUser?.getIdToken(false)?.await()?.token
+      ?: throw WorkerException(401, "unauthorized")
+
+    val request = Request.Builder()
+      .url(baseUrl + path)
+      .header("Authorization", "Bearer $token")
+      .post(body.toRequestBody(mediaType))
+      .build()
+
+    client.newCall(request).execute().use { response ->
+      val text = response.body?.string().orEmpty()
+      if (!response.isSuccessful) {
+        val code = runCatching {
+          json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content
+        }.getOrNull() ?: "error"
+        throw WorkerException(response.code, code)
+      }
+      text
+    }
+  }
+}

@@ -17,6 +17,7 @@ import com.looks.app.auth.AuthUser
 import com.looks.app.auth.AuthViewModel
 import com.looks.app.auth.FirebaseAuthRepository
 import com.looks.app.feature.auth.AuthScreen
+import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.home.HomeScreen
 
 @Composable
@@ -75,10 +76,14 @@ private fun SignedInNavigation(
               onClearMessages()
               onSignOut()
             },
+            onOpenCircles = { backStack.add(Circles) },
             onGoogleToken = onGoogleToken,
             onGoogleError = onGoogleError,
             onResendVerification = onResendVerification,
           )
+        }
+        entry<Circles> {
+          CirclesScreen(onBack = { backStack.removeLastOrNull() })
         }
       },
   )

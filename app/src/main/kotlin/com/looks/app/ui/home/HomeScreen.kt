@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +33,7 @@ fun HomeScreen(
   message: String?,
   error: String?,
   onSignOut: () -> Unit,
+  onOpenCircles: () -> Unit,
   onGoogleToken: (String) -> Unit,
   onGoogleError: (String) -> Unit,
   onResendVerification: () -> Unit,
@@ -94,6 +96,13 @@ fun HomeScreen(
         Text(text = error, color = MaterialTheme.colorScheme.error)
       }
 
+      Button(
+        onClick = onOpenCircles,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Text("Circles")
+      }
+
       if (!user.isGoogleLinked) {
         OutlinedButton(
           onClick = { launchGoogle() },
@@ -116,7 +125,7 @@ fun HomeScreen(
       HorizontalDivider()
 
       Text(
-        text = "The live map, circles and places are built in the next milestones.",
+        text = "Circles are available now. The live map and places are built in the next milestones.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
