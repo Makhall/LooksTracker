@@ -35,7 +35,7 @@ These match the signing certificate of
 
 ## Firebase registration
 
-Status: **not yet registered** (P2 task).
+Status: **registered** (2026-11-25, verified via Firebase Management API: 2 certificates).
 
 1. Firebase Console -> project `looks-b3c51` -> Project settings -> General.
 2. Your apps -> Android app `com.looks.app`.
