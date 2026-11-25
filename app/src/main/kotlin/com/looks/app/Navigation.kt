@@ -1,17 +1,63 @@
 package com.looks.app
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.looks.app.ui.main.MainScreen
+import com.looks.app.auth.AuthUiState
+import com.looks.app.auth.AuthUser
+import com.looks.app.auth.AuthViewModel
+import com.looks.app.auth.FirebaseAuthRepository
+import com.looks.app.feature.auth.AuthScreen
+import com.looks.app.ui.home.HomeScreen
 
 @Composable
-fun MainNavigation() {
+fun MainNavigation(
+  authViewModel: AuthViewModel = viewModel { AuthViewModel(FirebaseAuthRepository()) },
+) {
+  val state by authViewModel.uiState.collectAsStateWithLifecycle()
+  val user = state.user
+
+  when {
+    state.initializing -> LoadingScreen()
+    user == null -> AuthScreen(
+      state = state,
+      onSignIn = authViewModel::signIn,
+      onCreateAccount = authViewModel::createAccount,
+      onGoogleToken = authViewModel::signInWithGoogle,
+      onError = authViewModel::showError,
+      onClearMessages = authViewModel::clearMessages,
+    )
+    else -> SignedInNavigation(
+      user = user,
+      state = state,
+      onSignOut = authViewModel::signOut,
+      onGoogleToken = authViewModel::linkGoogle,
+      onGoogleError = authViewModel::showError,
+      onResendVerification = authViewModel::resendVerification,
+      onClearMessages = authViewModel::clearMessages,
+    )
+  }
+}
+
+@Composable
+private fun SignedInNavigation(
+  user: AuthUser,
+  state: AuthUiState,
+  onSignOut: () -> Unit,
+  onGoogleToken: (String) -> Unit,
+  onGoogleError: (String) -> Unit,
+  onResendVerification: () -> Unit,
+  onClearMessages: () -> Unit,
+) {
   val backStack = rememberNavBackStack(Main)
 
   NavDisplay(
@@ -20,8 +66,27 @@ fun MainNavigation() {
     entryProvider =
       entryProvider {
         entry<Main> {
-          MainScreen(onItemClick = { navKey -> backStack.add(navKey) })
+          HomeScreen(
+            user = user,
+            busy = state.loading,
+            message = state.message,
+            error = state.error,
+            onSignOut = {
+              onClearMessages()
+              onSignOut()
+            },
+            onGoogleToken = onGoogleToken,
+            onGoogleError = onGoogleError,
+            onResendVerification = onResendVerification,
+          )
         }
       },
   )
+}
+
+@Composable
+private fun LoadingScreen() {
+  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    CircularProgressIndicator()
+  }
 }

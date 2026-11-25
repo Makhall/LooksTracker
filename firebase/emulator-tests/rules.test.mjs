@@ -1,0 +1,151 @@
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { get, ref, set } from 'firebase/database';
+
+let testEnv;
+
+const rules = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'demo-looks',
+    firestore: { rules: rules('firestore.rules'), host: '127.0.0.1', port: 8080 },
+    database: { rules: rules('database.rules.json'), host: '127.0.0.1', port: 9000 },
+  });
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+const profile = () => ({
+  displayName: 'Alice',
+  photoUrl: null,
+  preferredLanguage: 'id',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+});
+
+const alice = () => testEnv.authenticatedContext('alice').firestore();
+const bob = () => testEnv.authenticatedContext('bob').firestore();
+const anon = () => testEnv.unauthenticatedContext().firestore();
+
+describe('users profile rules', () => {
+  it('lets a user create and read their own profile', async () => {
+    const db = alice();
+    await assertSucceeds(setDoc(doc(db, 'users/alice'), profile()));
+    await assertSucceeds(getDoc(doc(db, 'users/alice')));
+  });
+
+  it('rejects unauthenticated profile access', async () => {
+    await assertFails(setDoc(doc(anon(), 'users/alice'), profile()));
+    await assertFails(getDoc(doc(anon(), 'users/alice')));
+  });
+
+  it('blocks reading or writing another user profile', async () => {
+    await assertSucceeds(setDoc(doc(alice(), 'users/alice'), profile()));
+    await assertFails(getDoc(doc(bob(), 'users/alice')));
+    await assertFails(setDoc(doc(bob(), 'users/alice'), profile()));
+  });
+
+  it('blocks listing the users collection', async () => {
+    await assertSucceeds(setDoc(doc(alice(), 'users/alice'), profile()));
+    await assertFails(getDocs(collection(alice(), 'users')));
+  });
+
+  it('allows validated updates only', async () => {
+    const db = alice();
+    await assertSucceeds(setDoc(doc(db, 'users/alice'), profile()));
+    await assertSucceeds(
+      updateDoc(doc(db, 'users/alice'), {
+        displayName: 'Alice Updated',
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'users/alice'), { role: 'admin', updatedAt: serverTimestamp() }),
+    );
+  });
+
+  it('rejects unknown fields on create', async () => {
+    await assertFails(
+      setDoc(doc(alice(), 'users/alice'), { ...profile(), role: 'admin' }),
+    );
+  });
+
+  it('keeps worker-owned circleIndex read-only for the client', async () => {
+    await assertFails(
+      setDoc(doc(alice(), 'users/alice/circleIndex/c1'), { name: 'Family' }),
+    );
+  });
+});
+
+describe('circle read rules', () => {
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'circles/c1'), { name: 'Family', ownerUid: 'alice', status: 'active' });
+      await setDoc(doc(db, 'circles/c1/members/alice'), { role: 'owner' });
+      await setDoc(doc(db, 'circles/c1/places/home'), { name: 'Home', radiusM: 200 });
+    });
+  });
+
+  it('lets a member read the circle, members and places', async () => {
+    const db = alice();
+    await assertSucceeds(getDoc(doc(db, 'circles/c1')));
+    await assertSucceeds(getDocs(collection(db, 'circles/c1/members')));
+    await assertSucceeds(getDoc(doc(db, 'circles/c1/places/home')));
+  });
+
+  it('denies a signed-in non-member', async () => {
+    const db = bob();
+    await assertFails(getDoc(doc(db, 'circles/c1')));
+    await assertFails(getDocs(collection(db, 'circles/c1/members')));
+    await assertFails(getDoc(doc(db, 'circles/c1/places/home')));
+  });
+
+  it('denies anonymous readers', async () => {
+    await assertFails(getDoc(doc(anon(), 'circles/c1')));
+  });
+
+  it('denies client writes to circle data', async () => {
+    await assertFails(
+      setDoc(doc(alice(), 'circles/c1/places/work'), { name: 'Work', radiusM: 200 }),
+    );
+    await assertFails(
+      setDoc(doc(alice(), 'circles/c1/members/bob'), { role: 'member' }),
+    );
+  });
+});
+
+describe('realtime database denies everything in P2', () => {
+  it('denies authenticated writes and reads', async () => {
+    const db = testEnv.authenticatedContext('alice').database();
+    await assertFails(set(ref(db, 'live/c1/alice'), { lat: 1, lng: 2 }));
+    await assertFails(get(ref(db, 'live/c1/alice')));
+  });
+
+  it('denies anonymous writes', async () => {
+    const db = testEnv.unauthenticatedContext().database();
+    await assertFails(set(ref(db, 'live/c1/alice'), { lat: 1, lng: 2 }));
+  });
+});

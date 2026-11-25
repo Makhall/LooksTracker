@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "836503783543",
+    "firebase_url": "https://looks-b3c51-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "looks-b3c51",
+    "storage_bucket": "looks-b3c51.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:836503783543:android:42a95ab79d27e85b781e72",
+        "android_client_info": {
+          "package_name": "com.looks.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "836503783543-t6vvu3ei00d5u8p2u06bld1ogdrc3275.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.looks.app",
+            "certificate_hash": "d56496d1b2059b023ae766cef0972045a8f7af3a"
+          }
+        },
+        {
+          "client_id": "836503783543-e03qupe0io4u94gtq5pdq94oined0hbh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJIXil17-DgFnq8zmYoC3hgWt0M2cfZXE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "836503783543-e03qupe0io4u94gtq5pdq94oined0hbh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
