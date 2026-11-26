@@ -5,9 +5,16 @@ import android.content.Intent
 import android.location.Geocoder
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -40,23 +50,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
+import com.looks.app.data.CircleEvent
 import com.looks.app.data.CircleSummary
+import com.looks.app.data.LiveLocation
 import com.looks.app.data.WorkerClient
 import com.looks.app.ui.designsystem.LooksAvatar
 import com.looks.app.ui.designsystem.LooksButton
 import com.looks.app.ui.designsystem.LooksButtonVariant
 import com.looks.app.ui.designsystem.LooksCard
 import com.looks.app.ui.designsystem.LooksLiveDot
+import com.looks.app.ui.designsystem.LooksSectionLabel
 import com.looks.app.ui.designsystem.LooksStatusPill
 import com.looks.app.ui.map.MemberLive
 import com.looks.app.ui.theme.LocalLooksExtendedColors
@@ -71,7 +89,10 @@ import kotlin.math.roundToInt
 @Composable
 fun MemberDetailScreen(
   circle: CircleSummary,
-  member: MemberLive,
+  memberUid: String,
+  displayName: String,
+  role: String,
+  initialLocation: LiveLocation?,
   onBack: () -> Unit,
   onHistory: () -> Unit,
   onRemoved: () -> Unit,
@@ -80,7 +101,24 @@ fun MemberDetailScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val worker = remember { WorkerClient() }
+  val detailViewModel: MemberDetailViewModel = viewModel(
+    key = "member-${circle.id}-$memberUid",
+  ) {
+    MemberDetailViewModel(circle.id, memberUid)
+  }
+  val detail by detailViewModel.uiState.collectAsStateWithLifecycle()
+  val member = remember(detail.location, initialLocation) {
+    MemberLive(
+      uid = memberUid,
+      displayName = displayName,
+      role = role,
+      location = detail.location ?: initialLocation,
+      isSelf = FirebaseAuth.getInstance().currentUser?.uid == memberUid,
+    )
+  }
+  val events = detail.events
   val location = member.location
+  var activityExpanded by rememberSaveable(memberUid) { mutableStateOf(true) }
   var address by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
@@ -215,6 +253,68 @@ fun MemberDetailScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
+        }
+      }
+
+      LooksSectionLabel("Last alert")
+      LooksCard(modifier = Modifier.fillMaxWidth()) {
+        val lastAlert = events.firstOrNull()
+        if (lastAlert == null) {
+          Text(
+            "No alerts in the last 7 days.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        } else {
+          EventRow(event = lastAlert)
+        }
+      }
+
+      val activityAngle by animateFloatAsState(
+        targetValue = if (activityExpanded) 180f else 0f,
+        label = "recent-activity-chevron",
+      )
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .clickable { activityExpanded = !activityExpanded },
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        LooksSectionLabel("Recent activity", modifier = Modifier.weight(1f))
+        Text(
+          if (events.isEmpty()) "No events" else "${events.size} events",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(4.dp))
+        Icon(
+          Icons.Filled.KeyboardArrowDown,
+          contentDescription = if (activityExpanded) "Collapse recent activity" else "Expand recent activity",
+          modifier = Modifier
+            .size(20.dp)
+            .rotate(activityAngle),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      AnimatedVisibility(
+        visible = activityExpanded,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+      ) {
+        LooksCard(modifier = Modifier.fillMaxWidth()) {
+          if (events.isEmpty()) {
+            Text(
+              "Place arrivals, departures and SOS events from this member appear here.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            events.take(6).forEachIndexed { index, event ->
+              EventRow(event = event)
+              if (index != events.take(6).lastIndex) HorizontalDivider()
+            }
+          }
         }
       }
 
@@ -361,11 +461,13 @@ private fun SurfaceWithMap(
       )
     }
     Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.Top) {
       Icon(
         Icons.Filled.Home,
         contentDescription = null,
-        modifier = Modifier.size(15.dp),
+        modifier = Modifier
+          .padding(top = 2.dp)
+          .size(15.dp),
         tint = LocalLooksExtendedColors.current.place,
       )
       Spacer(Modifier.size(5.dp))
@@ -377,8 +479,11 @@ private fun SurfaceWithMap(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      TextButton(onClick = onOpenMaps) { Text("Open in Maps") }
     }
+    TextButton(
+      onClick = onOpenMaps,
+      modifier = Modifier.align(Alignment.End),
+    ) { Text("Open in Maps") }
   }
 }
 
@@ -409,6 +514,72 @@ private fun StatusCell(
         )
       }
     }
+  }
+}
+
+@Composable
+private fun EventRow(event: CircleEvent) {
+  val extended = LocalLooksExtendedColors.current
+  val icon = when (event.type) {
+    "enter" -> Icons.Filled.Home
+    "exit" -> Icons.Filled.Place
+    else -> Icons.Filled.Warning
+  }
+  val iconBackground = when (event.type) {
+    "enter" -> extended.successContainer
+    "exit" -> MaterialTheme.colorScheme.primaryContainer
+    else -> MaterialTheme.colorScheme.errorContainer
+  }
+  val iconColor = when (event.type) {
+    "enter" -> extended.onSuccessContainer
+    "exit" -> MaterialTheme.colorScheme.onPrimaryContainer
+    else -> MaterialTheme.colorScheme.onErrorContainer
+  }
+  val title = when (event.type) {
+    "enter" -> "Arrived at ${event.placeName ?: "a place"}"
+    "exit" -> "Left ${event.placeName ?: "a place"}"
+    "sos" -> "SOS sent"
+    else -> "Alert"
+  }
+
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Box(
+      modifier = Modifier
+        .size(30.dp)
+        .background(iconBackground, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        icon,
+        contentDescription = null,
+        modifier = Modifier.size(15.dp),
+        tint = iconColor,
+      )
+    }
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.titleSmall)
+      Text(
+        relativeTime(event.createdAtMs),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+private fun relativeTime(atMs: Long): String {
+  val seconds = ((System.currentTimeMillis() - atMs) / 1000).coerceAtLeast(0)
+  return when {
+    seconds < 60 -> "Just now"
+    seconds < 3600 -> "${seconds / 60} min ago"
+    seconds < 86_400 -> "${seconds / 3600} h ago"
+    else -> "${seconds / 86_400} d ago"
   }
 }
 

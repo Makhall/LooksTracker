@@ -43,7 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,6 +114,11 @@ fun LiveMapScreen(
   }
   val state by vm.uiState.collectAsStateWithLifecycle()
   val tracking by TrackingState.status.collectAsStateWithLifecycle()
+  val largeText = LocalDensity.current.fontScale >= 1.5f
+  var bottomOverlayHeightPx by remember { mutableStateOf(0) }
+  val bottomOverlayHeight = with(LocalDensity.current) {
+    bottomOverlayHeightPx.toDp()
+  }
 
   val scope = rememberCoroutineScope()
   val viewerSession = remember(circleId, viewerUid) {
@@ -419,7 +426,7 @@ fun LiveMapScreen(
         },
         modifier = Modifier
           .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = 282.dp),
+          .padding(end = 16.dp, bottom = bottomOverlayHeight + 76.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -437,7 +444,7 @@ fun LiveMapScreen(
         enabled = !state.busy,
         modifier = Modifier
           .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = 214.dp),
+          .padding(end = 16.dp, bottom = bottomOverlayHeight + 12.dp),
         shape = LooksTokens.CardShape,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -450,12 +457,12 @@ fun LiveMapScreen(
       }
 
       Text(
-        text = "© OpenStreetMap contributors",
+        text = if (largeText) "© OSM" else "© OpenStreetMap contributors",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
           .align(Alignment.BottomStart)
-          .padding(start = 12.dp, bottom = 210.dp)
+          .padding(start = 12.dp, bottom = bottomOverlayHeight + 12.dp)
           .background(
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
             shape = MaterialTheme.shapes.small,
@@ -467,6 +474,7 @@ fun LiveMapScreen(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .fillMaxWidth()
+          .onGloballyPositioned { bottomOverlayHeightPx = it.size.height }
           .padding(12.dp),
         shape = LooksTokens.CardShape,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
@@ -492,6 +500,7 @@ fun LiveMapScreen(
                 MemberCard(
                   member = member,
                   now = state.now,
+                  largeText = largeText,
                   onRing = if (!member.isSelf) {
                     { ringTarget = member }
                   } else {
@@ -564,12 +573,13 @@ fun LiveMapScreen(
 private fun MemberCard(
   member: MemberLive,
   now: Long,
+  largeText: Boolean,
   onRing: (() -> Unit)? = null,
   onOpen: (() -> Unit)? = null,
 ) {
   Surface(
     modifier = Modifier
-      .width(200.dp)
+      .width(if (largeText) 300.dp else 200.dp)
       .then(
         if (onOpen != null) {
           Modifier.clickable(onClick = onOpen)
@@ -598,7 +608,7 @@ private fun MemberCard(
           Text(
             text = member.displayName + if (member.isSelf) " · you" else "",
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
+            maxLines = if (largeText) 2 else 1,
             overflow = TextOverflow.Ellipsis,
           )
           Row(

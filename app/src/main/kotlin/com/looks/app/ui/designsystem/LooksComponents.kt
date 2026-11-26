@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -165,9 +165,9 @@ fun LooksButton(
     }
   }
   val buttonModifier = modifier
-    .height(height)
+    .heightIn(min = height)
     .pointerHoverIcon(PointerIcon.Hand)
-  val contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
+  val contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
   when (variant) {
     LooksButtonVariant.Primary -> Button(
       onClick = onClick,
@@ -371,22 +371,42 @@ fun LooksStatusRow(
   modifier: Modifier = Modifier,
   status: @Composable () -> Unit,
 ) {
-  Row(
-    modifier = modifier
-      .fillMaxWidth()
-      .heightIn(min = LooksTokens.MinTouchTarget),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.titleSmall)
-      Text(
-        subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+  val largeText = LocalDensity.current.fontScale >= 1.5f
+  if (largeText) {
+    Column(
+      modifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = LooksTokens.MinTouchTarget),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Column {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      status()
     }
-    status()
+  } else {
+    Row(
+      modifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = LooksTokens.MinTouchTarget),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      status()
+    }
   }
 }
 
@@ -462,47 +482,95 @@ fun LooksPermissionRow(
   onAllow: () -> Unit = {},
 ) {
   val extended = LocalLooksExtendedColors.current
-  Row(
-    modifier = modifier
-      .fillMaxWidth()
-      .heightIn(min = 60.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    Box(
-      modifier = Modifier
-        .size(30.dp)
-        .clip(CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-      contentAlignment = Alignment.Center,
+  val largeText = LocalDensity.current.fontScale >= 1.5f
+  if (largeText) {
+    Column(
+      modifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = 60.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(16.dp),
-        tint = MaterialTheme.colorScheme.primary,
-      )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Box(
+          modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
+          )
+        }
+        Column(Modifier.weight(1f)) {
+          Text(title, style = MaterialTheme.typography.titleSmall)
+          Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+      PermissionStatus(state = state, onAllow = onAllow, successColor = extended.success)
     }
-    Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.titleSmall)
-      Text(
-        subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-    when (state) {
-      LooksPermissionState.Granted -> Text(
-        text = "Granted",
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = extended.success,
-      )
-      LooksPermissionState.Required -> TextButton(onClick = onAllow) {
-        Text(
-          text = "Allow",
-          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+  } else {
+    Row(
+      modifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = 60.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Box(
+        modifier = Modifier
+          .size(30.dp)
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          modifier = Modifier.size(16.dp),
+          tint = MaterialTheme.colorScheme.primary,
         )
       }
+      Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      PermissionStatus(state = state, onAllow = onAllow, successColor = extended.success)
+    }
+  }
+}
+
+@Composable
+private fun PermissionStatus(
+  state: LooksPermissionState,
+  onAllow: () -> Unit,
+  successColor: Color,
+) {
+  when (state) {
+    LooksPermissionState.Granted -> Text(
+      text = "Granted",
+      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+      color = successColor,
+    )
+    LooksPermissionState.Required -> TextButton(onClick = onAllow) {
+      Text(
+        text = "Allow",
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+      )
     }
   }
 }

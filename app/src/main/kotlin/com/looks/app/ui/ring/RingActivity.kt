@@ -187,6 +187,7 @@ private fun RingScreen(
       Text(
         fromName,
         style = MaterialTheme.typography.headlineLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
       )
       Text(

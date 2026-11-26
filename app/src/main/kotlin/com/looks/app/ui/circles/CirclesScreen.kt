@@ -1,6 +1,12 @@
 package com.looks.app.ui.circles
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -68,6 +77,7 @@ fun CirclesScreen(
   onOpenMap: (CircleSummary) -> Unit,
   onOpenHistory: (CircleSummary) -> Unit,
   onEditPlace: (CircleSummary, Place) -> Unit = { _, _ -> },
+  onOpenMember: (CircleSummary, CircleMember) -> Unit = { _, _ -> },
   showBack: Boolean = true,
   onDetailVisibilityChanged: (Boolean) -> Unit = {},
   onJoined: () -> Unit = {},
@@ -133,6 +143,7 @@ fun CirclesScreen(
           onOpenMap = { onOpenMap(state.selected!!) },
           onOpenHistory = { onOpenHistory(state.selected!!) },
           onEditPlace = { place -> onEditPlace(state.selected!!, place) },
+          onOpenMember = { member -> onOpenMember(state.selected!!, member) },
         )
       }
     }
@@ -275,10 +286,16 @@ private fun CircleDetail(
   onOpenMap: () -> Unit,
   onOpenHistory: () -> Unit,
   onEditPlace: (Place) -> Unit,
+  onOpenMember: (CircleMember) -> Unit,
 ) {
   val circle = state.selected ?: return
   val invite = state.invite
   val clipboard = LocalClipboardManager.current
+  var placesExpanded by rememberSaveable(circle.id) { mutableStateOf(true) }
+  val placesAngle by animateFloatAsState(
+    targetValue = if (placesExpanded) 180f else 0f,
+    label = "places-chevron",
+  )
 
   Column(
     modifier = Modifier
@@ -363,6 +380,7 @@ private fun CircleDetail(
             isSelf = member.uid == state.myUid,
             canRemove = circle.isOwner && member.uid != state.myUid && !member.isOwner,
             enabled = !state.busy,
+            onOpen = { onOpenMember(member) },
             onRemove = { onRemove(member.uid) },
           )
           if (index != state.members.lastIndex) HorizontalDivider()
@@ -370,18 +388,46 @@ private fun CircleDetail(
       }
     }
 
-    LooksSectionLabel("Places")
-    LooksCard(modifier = Modifier.fillMaxWidth()) {
-      if (state.places.isEmpty()) {
-        Text(
-          "No places yet. Add one from the live map.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      } else {
-        state.places.forEachIndexed { index, place ->
-          PlaceRow(place = place, onClick = { onEditPlace(place) })
-          if (index != state.places.lastIndex) HorizontalDivider()
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .clickable { placesExpanded = !placesExpanded },
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      LooksSectionLabel("Places", modifier = Modifier.weight(1f))
+      Text(
+        "${state.places.size}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(Modifier.size(4.dp))
+      Icon(
+        Icons.Filled.KeyboardArrowDown,
+        contentDescription = if (placesExpanded) "Collapse places" else "Expand places",
+        modifier = Modifier
+          .size(20.dp)
+          .rotate(placesAngle),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    AnimatedVisibility(
+      visible = placesExpanded,
+      enter = expandVertically() + fadeIn(),
+      exit = shrinkVertically() + fadeOut(),
+    ) {
+      LooksCard(modifier = Modifier.fillMaxWidth()) {
+        if (state.places.isEmpty()) {
+          Text(
+            "No places yet. Add one from the live map.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        } else {
+          state.places.forEachIndexed { index, place ->
+            PlaceRow(place = place, onClick = { onEditPlace(place) })
+            if (index != state.places.lastIndex) HorizontalDivider()
+          }
         }
       }
     }
@@ -469,11 +515,13 @@ private fun MemberRow(
   isSelf: Boolean,
   canRemove: Boolean,
   enabled: Boolean,
+  onOpen: () -> Unit,
   onRemove: () -> Unit,
 ) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
+      .clickable(onClick = onOpen)
       .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -502,6 +550,12 @@ private fun MemberRow(
         Text("Remove")
       }
     }
+    Icon(
+      Icons.AutoMirrored.Filled.KeyboardArrowRight,
+      contentDescription = "Open ${member.displayName}",
+      modifier = Modifier.size(16.dp),
+      tint = MaterialTheme.colorScheme.outline,
+    )
   }
 }
 

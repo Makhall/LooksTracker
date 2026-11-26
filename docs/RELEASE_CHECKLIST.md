@@ -1,16 +1,26 @@
 # Release checklist and zero-billing audit (P9)
 
-> **Phase 1+2+3+4 build check (2026-11-26):**
-> `app/build/outputs/apk/release/app-release.apk` was rebuilt after the UI
-> migration, forced sharing/ringing/history/place-alert source changes, the
-> Permissions/Alerts work, and the Member detail/Place edit wiring at version
-> 1.0.1 (`versionCode 2`). It is **not** the P9 binary recorded below and was
-> **not** installed on either phone. The installed P9 release is unchanged. The
-> recorded P9 SHA-256 is the release evidence; rebuild from commit `558c7c0` to
-> reproduce a P9 artifact. Current check: 19.61 MB, SHA-256
-> `9ebf43300e6ea6008fb9750d308e96d38f780ccbac056f8e1e7121ed2f4bb02d`.
-> Worker policy changes are in source but **not deployed**.
-## Artifact
+> **QA build (2026-11-26):** the release APK was rebuilt after the end-to-end
+> QA fixes at version **1.0.8** (`versionCode 9`), 19.64 MB, SHA-256
+> `26b96c7a7267829fc6e21cc2e28a03b281caf32bfa68642f75a6f04ba45c4ec2`.
+> It is installed on the Android 16 QA phone (`6HSOUGQWFQZLXS7X`); the Android
+> 14 phone still runs P9. This is not the P9 binary recorded below. The Worker
+> is deployed (`a63df0ee-9aa5-42cc-8fa2-fef7d584ce4f`).
+## QA artifact
+
+| Field | Value |
+|---|---|
+| Package | `com.looks.app` |
+| Version | **1.0.8** (`versionCode 9`) |
+| Min / target SDK | 29 / 36 |
+| ABI | arm64-v8a |
+| Size | 19.64 MB |
+| APK | `app/build/outputs/apk/release/app-release.apk` |
+| SHA-256 | `26b96c7a7267829fc6e21cc2e28a03b281caf32bfa68642f75a6f04ba45c4ec2` |
+| Installed | Android 16 `6HSOUGQWFQZLXS7X` |
+| Signing | release keystore `C:\keys\looks-release.jks`, alias `looks` |
+
+## P9 artifact
 
 | Field | Value |
 |---|---|
@@ -45,7 +55,8 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 
 ## Deployed backend
 
-- Worker: `https://looks-worker.siddiqmakhalli17.workers.dev`
+- Worker: `https://looks-worker.siddiqmakhalli17.workers.dev` (version
+  `a63df0ee-9aa5-42cc-8fa2-fef7d584ce4f`, health OK)
 - Firestore and RTDB rules: deployed (default deny)
 - Worker secret: `GOOGLE_SERVICE_ACCOUNT_JSON`
 - FCM: HTTP v1, `firebase.messaging` scope
@@ -60,6 +71,19 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   ring (`Ring: ringing`), upgrade 1.0.0 -> 1.0.1.
 - Worker guards: no auth 401, non-member 403, duplicate 200, implausible 400,
   ring cooldown 429, target opted-out 403.
+- **Android 16 end-to-end QA (1.0.8, 2026-11-26):** signup/sign-in, all four
+  permissions granted, circle create, forced prefs verified in RTDB
+  (`liveEnabled`, `historyVisible`, `historyRecordEnabled` all true, no expiry),
+  live updates every 30 s, place add/edit/delete, Alerts feed and filters, Member
+  detail last alert + recent activity, Circle detail places collapse and member
+  navigation, History stop/drive timeline with Geocoder addresses, Light/Dark/
+  Dynamic themes, and 200% font scale. A test FCM ring produced both a heads-up
+  notification and the full-screen `RingActivity`.
+- Fixed during QA: Alerts crash from `getValue(Number::class.java)`, FCM device
+  token never registered after sign-in, share prefs listener not retrying after
+  an auth race, ring sender-name contrast, and 200% layout breakage in Settings,
+  status/permission rows, bottom navigation and map overlays.
+- Android 14 was not reimaged with 1.0.8; P9 remains there.
 
 ## Post-release reset (2026-11-26)
 
@@ -89,6 +113,11 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - No invitation-revocation UI.
 - Screen-off testing was an 8-minute run, not the full 15/30/60-minute battery
   evaluation.
+- Android 14 (`x4xsfquwayrc6xjv`) still runs P9; install 1.0.8 there before
+  repeating two-phone ring and battery tests.
+- Alerts rows are read-only; tap actions remain pending.
+- The 1.0.8 ring path was verified with a test FCM payload, not a second
+  signed-in phone.
 
 ## Rollback
 

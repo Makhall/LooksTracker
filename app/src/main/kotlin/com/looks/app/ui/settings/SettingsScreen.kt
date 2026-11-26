@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -94,6 +96,7 @@ fun SettingsScreen(
     onToken = onGoogleToken,
     onError = onGoogleError,
   )
+  val largeText = LocalDensity.current.fontScale >= 1.5f
 
   Scaffold(
     modifier = modifier,
@@ -109,26 +112,52 @@ fun SettingsScreen(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       LooksCard {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          LooksAvatar(
-            initials = user.label.take(1).uppercase(),
-            size = 52.dp,
-          )
-          Column(Modifier.weight(1f)) {
-            Text(user.label, style = MaterialTheme.typography.titleLarge)
-            Text(
-              user.email ?: "No email on this account",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (largeText) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              LooksAvatar(
+                initials = user.label.take(1).uppercase(),
+                size = 52.dp,
+              )
+              Column(Modifier.weight(1f)) {
+                Text(user.label, style = MaterialTheme.typography.titleLarge)
+                Text(
+                  user.email ?: "No email on this account",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            LooksStatusPill(
+              text = if (user.isEmailVerified) "Verified" else "Unverified",
+              tone = if (user.isEmailVerified) LooksStatusTone.Positive else LooksStatusTone.Warning,
             )
           }
-          LooksStatusPill(
-            text = if (user.isEmailVerified) "Verified" else "Unverified",
-            tone = if (user.isEmailVerified) LooksStatusTone.Positive else LooksStatusTone.Warning,
-          )
+        } else {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            LooksAvatar(
+              initials = user.label.take(1).uppercase(),
+              size = 52.dp,
+            )
+            Column(Modifier.weight(1f)) {
+              Text(user.label, style = MaterialTheme.typography.titleLarge)
+              Text(
+                user.email ?: "No email on this account",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            LooksStatusPill(
+              text = if (user.isEmailVerified) "Verified" else "Unverified",
+              tone = if (user.isEmailVerified) LooksStatusTone.Positive else LooksStatusTone.Warning,
+            )
+          }
         }
       }
 
@@ -290,44 +319,82 @@ private fun ThemeModeSelector(
   selected: LooksThemeMode,
   onSelected: (LooksThemeMode) -> Unit,
 ) {
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .background(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(14.dp),
-      )
-      .padding(4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-  ) {
-    LooksThemeMode.entries.forEach { mode ->
-      val active = mode == selected
-      Surface(
-        onClick = { onSelected(mode) },
-        modifier = Modifier
-          .weight(1f)
-          .height(36.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = if (active) {
-          MaterialTheme.colorScheme.primaryContainer
-        } else {
-          Color.Transparent
-        },
-        contentColor = if (active) {
-          MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      ) {
-        Box(contentAlignment = Alignment.Center) {
-          Text(
-            mode.label,
-            style = MaterialTheme.typography.labelMedium.copy(
-              fontWeight = FontWeight.SemiBold,
-            ),
-          )
-        }
+  val largeText = LocalDensity.current.fontScale >= 1.5f
+  if (largeText) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(
+          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          shape = RoundedCornerShape(14.dp),
+        )
+        .padding(4.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      LooksThemeMode.entries.forEach { mode ->
+        ThemeModeButton(
+          mode = mode,
+          active = mode == selected,
+          onClick = { onSelected(mode) },
+          modifier = Modifier.fillMaxWidth(),
+        )
       }
+    }
+  } else {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(
+          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          shape = RoundedCornerShape(14.dp),
+        )
+        .padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      LooksThemeMode.entries.forEach { mode ->
+        ThemeModeButton(
+          mode = mode,
+          active = mode == selected,
+          onClick = { onSelected(mode) },
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ThemeModeButton(
+  mode: LooksThemeMode,
+  active: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onClick,
+    modifier = modifier.heightIn(min = 40.dp),
+    shape = RoundedCornerShape(10.dp),
+    color = if (active) {
+      MaterialTheme.colorScheme.primaryContainer
+    } else {
+      Color.Transparent
+    },
+    contentColor = if (active) {
+      MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+      MaterialTheme.colorScheme.onSurfaceVariant
+    },
+  ) {
+    Box(
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        mode.label,
+        style = MaterialTheme.typography.labelMedium.copy(
+          fontWeight = FontWeight.SemiBold,
+        ),
+      )
     }
   }
 }

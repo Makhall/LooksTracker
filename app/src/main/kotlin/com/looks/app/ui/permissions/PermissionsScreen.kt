@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -122,22 +123,25 @@ fun PermissionsScreen(
     notificationsGranted,
     dndGranted,
   ).count { it }
+  val largeText = LocalDensity.current.fontScale >= 1.5f
 
   Scaffold(
     modifier = modifier,
     topBar = {
       TopAppBar(
-        title = { Text("Permissions") },
+        title = { Text("Permissions", maxLines = 1) },
         navigationIcon = {
           TextButton(onClick = onBack) { Text("Back") }
         },
         actions = {
-          Text(
-            "$complete of 4",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 16.dp),
-          )
+          if (!largeText) {
+            Text(
+              "$complete of 4",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(end = 16.dp),
+            )
+          }
         },
       )
     },
@@ -150,6 +154,13 @@ fun PermissionsScreen(
         .padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+      if (largeText) {
+        Text(
+          "$complete of 4 granted",
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
       LooksCard {
         Box(
           Modifier

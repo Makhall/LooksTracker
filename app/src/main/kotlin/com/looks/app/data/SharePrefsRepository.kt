@@ -1,5 +1,7 @@
 package com.looks.app.data
 
+import android.os.Handler
+import android.os.Looper
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -42,8 +44,10 @@ class SharePrefsRepository(
     }
 
     val ref = db.getReference("sharePrefs/$circleId/$uid")
+    val handler = Handler(Looper.getMainLooper())
     val listener = object : ValueEventListener {
       override fun onDataChange(snapshot: DataSnapshot) {
+        handler.removeCallbacksAndMessages(null)
         if (!snapshot.exists()) {
           trySend(null)
           return
@@ -61,12 +65,20 @@ class SharePrefsRepository(
       }
 
       override fun onCancelled(error: DatabaseError) {
+        // Auth can briefly race the first listener after sign-in. Retry so the
+        // sharing state recovers without reopening the screen.
         trySend(null)
+        ref.removeEventListener(this)
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ ref.addValueEventListener(this) }, 1_500)
       }
     }
 
     ref.addValueEventListener(listener)
-    awaitClose { ref.removeEventListener(listener) }
+    awaitClose {
+      handler.removeCallbacksAndMessages(null)
+      ref.removeEventListener(listener)
+    }
   }
 
   suspend fun updatePrefs(

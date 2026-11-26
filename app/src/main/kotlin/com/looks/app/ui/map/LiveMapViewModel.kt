@@ -89,6 +89,11 @@ class LiveMapViewModel(
           baseMembers = members
           syncListeners(members)
           publishMembers()
+          _state.update { state ->
+            state.copy(
+              error = if (state.error?.startsWith("PERMISSION_DENIED") == true) null else state.error,
+            )
+          }
         }
     }
 
@@ -105,6 +110,13 @@ class LiveMapViewModel(
             expiresAtMs = expiresAt,
             historyRecordEnabled = prefs?.historyRecordEnabled == true,
             historyVisible = prefs?.historyVisible == true,
+            error = if (
+              prefs != null && it.error?.startsWith("PERMISSION_DENIED") == true
+            ) {
+              null
+            } else {
+              it.error
+            },
           )
         }
         if (!sharing) {
@@ -127,7 +139,12 @@ class LiveMapViewModel(
           }
         }
         .collect { places ->
-          _state.update { it.copy(places = places) }
+          _state.update { state ->
+            state.copy(
+              places = places,
+              error = if (state.error?.startsWith("PERMISSION_DENIED") == true) null else state.error,
+            )
+          }
         }
     }
 
