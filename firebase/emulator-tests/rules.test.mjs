@@ -385,3 +385,58 @@ describe('SOS and ring rules', () => {
     );
   });
 });
+
+describe('history rules', () => {
+  const circle = 'p8a';
+  const day = '20261126';
+  const sample = { lat: -6.2, lng: 106.8, accuracyM: 10, updatedAtMs: Date.now() };
+  const prefs = (overrides = {}) => ({
+    liveEnabled: false,
+    expiresAtMs: 0,
+    updatedAtMs: Date.now(),
+    historyRecordEnabled: true,
+    historyVisible: true,
+    ...overrides,
+  });
+
+  async function seed() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.database();
+      await set(ref(db, `access/${circle}/alice`), { role: 'member' });
+      await set(ref(db, `access/${circle}/bob`), { role: 'member' });
+      await set(ref(db, `access/${circle}/mallory`), { role: 'member' });
+      await set(ref(db, `sharePrefs/${circle}/alice`), prefs());
+    });
+  }
+
+  it('records history and lets members read only when visible', async () => {
+    await seed();
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(set(ref(a, `history/${circle}/alice/${day}/s1`), sample));
+    await assertSucceeds(get(ref(b, `history/${circle}/alice/${day}`)));
+    await assertSucceeds(get(ref(a, `history/${circle}/alice/${day}`)));
+
+    await assertSucceeds(
+      set(ref(a, `sharePrefs/${circle}/alice`), prefs({ historyVisible: false })),
+    );
+    await assertFails(get(ref(b, `history/${circle}/alice/${day}`)));
+    await assertSucceeds(get(ref(a, `history/${circle}/alice/${day}`)));
+  });
+
+  it('requires recording enabled for writes and allows deletes', async () => {
+    await seed();
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+
+    await assertSucceeds(set(ref(a, `history/${circle}/alice/${day}/s1`), sample));
+    await assertFails(set(ref(b, `history/${circle}/alice/${day}/s2`), sample));
+
+    await assertSucceeds(
+      set(ref(a, `sharePrefs/${circle}/alice`), prefs({ historyRecordEnabled: false })),
+    );
+    await assertFails(set(ref(a, `history/${circle}/alice/${day}/s3`), sample));
+    await assertSucceeds(remove(ref(a, `history/${circle}/alice/${day}`)));
+  });
+});

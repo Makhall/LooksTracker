@@ -13,6 +13,8 @@ import kotlinx.coroutines.tasks.await
 data class SharePrefs(
   val liveEnabled: Boolean,
   val expiresAtMs: Long,
+  val historyRecordEnabled: Boolean = false,
+  val historyVisible: Boolean = false,
 )
 
 data class LiveLocation(
@@ -50,6 +52,10 @@ class SharePrefsRepository(
           SharePrefs(
             liveEnabled = snapshot.child("liveEnabled").getValue(Boolean::class.java) == true,
             expiresAtMs = snapshot.child("expiresAtMs").getValue(Long::class.java) ?: 0L,
+            historyRecordEnabled =
+              snapshot.child("historyRecordEnabled").getValue(Boolean::class.java) == true,
+            historyVisible =
+              snapshot.child("historyVisible").getValue(Boolean::class.java) == true,
           ),
         )
       }
@@ -63,14 +69,20 @@ class SharePrefsRepository(
     awaitClose { ref.removeEventListener(listener) }
   }
 
-  suspend fun setLiveEnabled(circleId: String, enabled: Boolean) {
+  suspend fun updatePrefs(
+    circleId: String,
+    liveEnabled: Boolean,
+    expiresAtMs: Long,
+    historyRecordEnabled: Boolean,
+    historyVisible: Boolean,
+  ) {
     val uid = auth.currentUser?.uid ?: error("Not signed in")
     db.getReference("sharePrefs/$circleId/$uid").setValue(
       mapOf(
-        "liveEnabled" to enabled,
-        "historyRecordEnabled" to false,
-        "historyVisible" to false,
-        "expiresAtMs" to 0L,
+        "liveEnabled" to liveEnabled,
+        "expiresAtMs" to expiresAtMs,
+        "historyRecordEnabled" to historyRecordEnabled,
+        "historyVisible" to historyVisible,
         "updatedAtMs" to System.currentTimeMillis(),
       ),
     ).await()

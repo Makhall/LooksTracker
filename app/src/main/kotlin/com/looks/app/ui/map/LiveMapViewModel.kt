@@ -42,6 +42,10 @@ data class LiveMapUiState(
   val members: List<MemberLive> = emptyList(),
   val places: List<Place> = emptyList(),
   val sharing: Boolean = false,
+  val liveEnabledRaw: Boolean = false,
+  val expiresAtMs: Long = 0L,
+  val historyRecordEnabled: Boolean = false,
+  val historyVisible: Boolean = false,
   val busy: Boolean = false,
   val error: String? = null,
   val message: String? = null,
@@ -90,15 +94,26 @@ class LiveMapViewModel(
 
     viewModelScope.launch {
       sharePrefsRepository.sharePrefs(circleId).collect { prefs ->
-        val enabled = prefs?.liveEnabled == true
-        _state.update { it.copy(sharing = enabled) }
-        if (!enabled) {
+        val now = System.currentTimeMillis()
+        val liveEnabled = prefs?.liveEnabled == true
+        val expiresAt = prefs?.expiresAtMs ?: 0L
+        val sharing = liveEnabled && (expiresAt == 0L || expiresAt > now)
+        _state.update {
+          it.copy(
+            sharing = sharing,
+            liveEnabledRaw = liveEnabled,
+            expiresAtMs = expiresAt,
+            historyRecordEnabled = prefs?.historyRecordEnabled == true,
+            historyVisible = prefs?.historyVisible == true,
+          )
+        }
+        if (!sharing) {
           myUid?.let { uid ->
             live[uid] = null
             publishMembers()
           }
         }
-        if (enabled && !TrackingState.running.value) {
+        if (sharing && !TrackingState.running.value) {
           TrackingController.start(appContext)
         }
       }
@@ -124,17 +139,81 @@ class LiveMapViewModel(
           due.forEach { retryAfter.remove(it) }
           syncListeners(baseMembers)
         }
-        _state.update { it.copy(now = System.currentTimeMillis()) }
+        val now = System.currentTimeMillis()
+        _state.update { state ->
+          state.copy(
+            now = now,
+            sharing = state.liveEnabledRaw &&
+              (state.expiresAtMs == 0L || state.expiresAtMs > now),
+          )
+        }
       }
     }
   }
 
   fun setSharing(enabled: Boolean) {
+    val state = _state.value
+    updatePrefs(
+      liveEnabled = enabled,
+      expiresAtMs = 0L,
+      historyRecord = state.historyRecordEnabled,
+      historyVisible = state.historyVisible,
+      startService = enabled,
+    )
+  }
+
+  fun setTemporaryShare(minutes: Int) {
+    val state = _state.value
+    val expiresAt = System.currentTimeMillis() + minutes * 60_000L
+    updatePrefs(
+      liveEnabled = true,
+      expiresAtMs = expiresAt,
+      historyRecord = state.historyRecordEnabled,
+      historyVisible = state.historyVisible,
+      startService = true,
+    )
+  }
+
+  fun setHistoryRecording(enabled: Boolean) {
+    val state = _state.value
+    updatePrefs(
+      liveEnabled = state.liveEnabledRaw,
+      expiresAtMs = state.expiresAtMs,
+      historyRecord = enabled,
+      historyVisible = state.historyVisible,
+      startService = state.sharing,
+    )
+  }
+
+  fun setHistoryVisible(enabled: Boolean) {
+    val state = _state.value
+    updatePrefs(
+      liveEnabled = state.liveEnabledRaw,
+      expiresAtMs = state.expiresAtMs,
+      historyRecord = state.historyRecordEnabled,
+      historyVisible = enabled,
+      startService = false,
+    )
+  }
+
+  private fun updatePrefs(
+    liveEnabled: Boolean,
+    expiresAtMs: Long,
+    historyRecord: Boolean,
+    historyVisible: Boolean,
+    startService: Boolean,
+  ) {
     viewModelScope.launch {
       _state.update { it.copy(busy = true, error = null, message = null) }
       try {
-        sharePrefsRepository.setLiveEnabled(circleId, enabled)
-        if (enabled) {
+        sharePrefsRepository.updatePrefs(
+          circleId = circleId,
+          liveEnabled = liveEnabled,
+          expiresAtMs = expiresAtMs,
+          historyRecordEnabled = historyRecord,
+          historyVisible = historyVisible,
+        )
+        if (startService) {
           TrackingController.start(appContext)
         } else {
           TrackingController.refresh(appContext)
@@ -142,15 +221,16 @@ class LiveMapViewModel(
         _state.update {
           it.copy(
             busy = false,
-            message = if (enabled) "Sharing your location in this circle." else "Location sharing paused.",
+            message = when {
+              expiresAtMs > 0 -> "Temporary sharing enabled."
+              liveEnabled -> "Sharing your location in this circle."
+              else -> "Location sharing paused."
+            },
           )
         }
       } catch (t: Throwable) {
         _state.update {
-          it.copy(
-            busy = false,
-            error = t.localizedMessage ?: "Could not update sharing.",
-          )
+          it.copy(busy = false, error = t.localizedMessage ?: "Could not update sharing.")
         }
       }
     }

@@ -52,6 +52,7 @@ import java.time.format.DateTimeFormatter
 fun CirclesScreen(
   onBack: () -> Unit,
   onOpenMap: (CircleSummary) -> Unit,
+  onOpenHistory: (CircleSummary) -> Unit,
   modifier: Modifier = Modifier,
   viewModel: CirclesViewModel = viewModel { CirclesViewModel(CirclesRepository()) },
 ) {
@@ -96,6 +97,7 @@ fun CirclesScreen(
           onRemove = viewModel::removeMember,
           onDismissInvite = viewModel::dismissInvite,
           onOpenMap = { onOpenMap(state.selected!!) },
+          onOpenHistory = { onOpenHistory(state.selected!!) },
         )
       }
     }
@@ -200,6 +202,7 @@ private fun CircleDetail(
   onRemove: (String) -> Unit,
   onDismissInvite: () -> Unit,
   onOpenMap: () -> Unit,
+  onOpenHistory: () -> Unit,
 ) {
   val circle = state.selected ?: return
   val invite = state.invite
@@ -291,6 +294,14 @@ private fun CircleDetail(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Text("Live map")
+    }
+
+    OutlinedButton(
+      onClick = onOpenHistory,
+      enabled = !state.busy,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Text("History")
     }
 
     OutlinedButton(

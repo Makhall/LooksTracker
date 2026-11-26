@@ -22,6 +22,7 @@ import com.looks.app.data.DeviceRepository
 import com.looks.app.data.UserSettingsRepository
 import com.looks.app.feature.auth.AuthScreen
 import com.looks.app.ui.circles.CirclesScreen
+import com.looks.app.ui.history.HistoryScreen
 import com.looks.app.ui.home.HomeScreen
 import com.looks.app.ui.map.LiveMapScreen
 import com.looks.app.ui.settings.SettingsViewModel
@@ -103,6 +104,14 @@ private fun SignedInNavigation(
           CirclesScreen(
             onBack = { backStack.removeLastOrNull() },
             onOpenMap = { circle -> backStack.add(LiveMap(circle.id, circle.name)) },
+            onOpenHistory = { circle -> backStack.add(History(circle.id, circle.name)) },
+          )
+        }
+        entry<History> { key ->
+          HistoryScreen(
+            circleId = key.circleId,
+            circleName = key.circleName,
+            onBack = { backStack.removeLastOrNull() },
           )
         }
         entry<LiveMap> { key ->

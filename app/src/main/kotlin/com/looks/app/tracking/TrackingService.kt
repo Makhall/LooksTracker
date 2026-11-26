@@ -35,6 +35,9 @@ import com.google.firebase.database.ValueEventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.looks.app.data.Place
 import com.looks.app.data.WorkerClient
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +65,13 @@ class TrackingService : Service(), LocationListener {
   @Volatile private var activeCircles: Set<String> = emptySet()
   @Volatile private var placesByCircle: Map<String, List<Place>> = emptyMap()
   @Volatile private var lastPlacesRefresh = 0L
+  private val historyCircles = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+  private val expiresAtByCircle = java.util.concurrent.ConcurrentHashMap<String, Long>()
+  private val lastHistoryAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+  private val lastHistoryLocation =
+    java.util.concurrent.ConcurrentHashMap<String, Location>()
+  private val lastPruneDay = java.util.concurrent.ConcurrentHashMap<String, String>()
+  private val dayFormat = SimpleDateFormat("yyyyMMdd", Locale.US)
   @Volatile private var connected = false
   @Volatile private var boosted = false
   @Volatile private var degraded = false
@@ -157,7 +167,15 @@ class TrackingService : Service(), LocationListener {
       while (isActive) {
         delay(5_000)
         recompute()
-        if (System.currentTimeMillis() - lastPlacesRefresh > 60_000L) {
+        val now = System.currentTimeMillis()
+        if (expiresAtByCircle.any { (_, expiresAt) -> expiresAt in 1..now }) {
+          val refreshed = refreshActiveCircles()
+          if (refreshed && activeCircles.isEmpty()) {
+            stopTracking()
+            return@launch
+          }
+        }
+        if (now - lastPlacesRefresh > 60_000L) {
           refreshPlaces()
         }
       }
@@ -313,6 +331,8 @@ class TrackingService : Service(), LocationListener {
       }
     }
 
+    recordHistory(location)
+
     if (!connected) {
       updateStatus(currentMode, "No network - updates paused")
       return
@@ -375,6 +395,8 @@ class TrackingService : Service(), LocationListener {
   private suspend fun refreshActiveCircles(): Boolean {
     val user = uid ?: return false
     val active = mutableSetOf<String>()
+    val history = mutableSetOf<String>()
+    val expiries = mutableMapOf<String, Long>()
     try {
       val circles = firestore.collection("users").document(user)
         .collection("circleIndex").get().await()
@@ -382,8 +404,11 @@ class TrackingService : Service(), LocationListener {
         val prefs = db.getReference("sharePrefs/${doc.id}/$user").get().await()
         val enabled = prefs.child("liveEnabled").getValue(Boolean::class.java) == true
         val expiresAt = prefs.child("expiresAtMs").getValue(Long::class.java) ?: 0L
+        val historyEnabled = prefs.child("historyRecordEnabled").getValue(Boolean::class.java) == true
         if (enabled && (expiresAt == 0L || expiresAt > System.currentTimeMillis())) {
           active.add(doc.id)
+          expiries[doc.id] = expiresAt
+          if (historyEnabled) history.add(doc.id)
         }
       }
     } catch (_: Exception) {
@@ -403,6 +428,10 @@ class TrackingService : Service(), LocationListener {
     }
 
     activeCircles = active
+    expiresAtByCircle.clear()
+    expiresAtByCircle.putAll(expiries)
+    historyCircles.clear()
+    historyCircles.addAll(history)
     syncViewerListeners(active)
     refreshPresence()
     refreshPlaces()
@@ -517,6 +546,46 @@ class TrackingService : Service(), LocationListener {
     }
   }
 
+  private fun recordHistory(location: Location) {
+    if (historyCircles.isEmpty()) return
+    val user = uid ?: return
+    val now = System.currentTimeMillis()
+    val day = dayFormat.format(Date(now))
+
+    for (circleId in historyCircles) {
+      val lastAt = lastHistoryAt[circleId] ?: 0L
+      val lastLocation = lastHistoryLocation[circleId]
+      val elapsed = now - lastAt
+      if (elapsed < 30_000L) continue
+      val moved = lastLocation?.distanceTo(location)?.toDouble() ?: Double.MAX_VALUE
+      if (elapsed < 60_000L && moved < 75.0) continue
+
+      val sampleId = now.toString()
+      db.getReference("history/$circleId/$user/$day/$sampleId")
+        .setValue(
+          mapOf(
+            "lat" to location.latitude,
+            "lng" to location.longitude,
+            "accuracyM" to location.accuracy.toDouble(),
+            "updatedAtMs" to location.time,
+          ),
+        )
+        .addOnFailureListener { Log.w(TAG, "history write failed for $circleId") }
+
+      lastHistoryAt[circleId] = now
+      lastHistoryLocation[circleId] = location
+      pruneHistory(circleId, user, now)
+    }
+  }
+
+  private fun pruneHistory(circleId: String, user: String, now: Long) {
+    val today = dayFormat.format(Date(now))
+    if (lastPruneDay[circleId] == today) return
+    lastPruneDay[circleId] = today
+    val oldDay = dayFormat.format(Date(now - 7 * 24 * 3600_000L))
+    db.getReference("history/$circleId/$user/$oldDay").removeValue()
+  }
+
   private fun updateStatus(mode: TrackingStatusMode, detail: String) {
     val current = TrackingState.status.value
     if (current.mode == mode && current.detail == detail) return
@@ -537,24 +606,36 @@ class TrackingService : Service(), LocationListener {
     if (user != null) {
       withTimeoutOrNull(4_000) {
         for (circleId in activeCircles) {
-          db.getReference("sharePrefs/$circleId/$user").setValue(
-            mapOf(
-              "liveEnabled" to false,
-              "historyRecordEnabled" to false,
-              "historyVisible" to false,
-              "expiresAtMs" to 0L,
-              "updatedAtMs" to System.currentTimeMillis(),
-            ),
-          ).await()
-          db.getReference("live/$circleId/$user").removeValue().await()
+          try {
+            val prefs = db.getReference("sharePrefs/$circleId/$user").get().await()
+            val historyRecord =
+              prefs.child("historyRecordEnabled").getValue(Boolean::class.java) == true
+            val historyVisible =
+              prefs.child("historyVisible").getValue(Boolean::class.java) == true
+            db.getReference("sharePrefs/$circleId/$user").setValue(
+              mapOf(
+                "liveEnabled" to false,
+                "historyRecordEnabled" to historyRecord,
+                "historyVisible" to historyVisible,
+                "expiresAtMs" to 0L,
+                "updatedAtMs" to System.currentTimeMillis(),
+              ),
+            ).await()
+          } catch (_: Exception) {
+            // Best effort; the server-side read rules still block expired sharing.
+          }
+          runCatching { db.getReference("live/$circleId/$user").removeValue().await() }
           val presence = db.getReference("presence/$circleId/$user")
           presence.onDisconnect().cancel()
-          presence.setValue(
-            mapOf("connected" to false, "lastSeenAtMs" to System.currentTimeMillis()),
-          ).await()
+          runCatching {
+            presence.setValue(
+              mapOf("connected" to false, "lastSeenAtMs" to System.currentTimeMillis()),
+            ).await()
+          }
         }
       }
     }
+    historyCircles.clear()
     activeCircles = emptySet()
     viewerListeners.values.forEach { (ref, listener) -> ref.removeEventListener(listener) }
     viewerListeners.clear()

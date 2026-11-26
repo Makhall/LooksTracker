@@ -19,7 +19,22 @@
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && root.child('access').child($circleId).child($uid).exists()",
-          ".validate": "newData.hasChildren(['liveEnabled', 'expiresAtMs', 'updatedAtMs']) && newData.child('liveEnabled').isBoolean() && newData.child('expiresAtMs').isNumber() && newData.child('updatedAtMs').isNumber()"
+          ".validate": "newData.hasChildren(['liveEnabled', 'expiresAtMs', 'updatedAtMs']) && newData.child('liveEnabled').isBoolean() && newData.child('expiresAtMs').isNumber() && newData.child('updatedAtMs').isNumber() && (!newData.hasChild('historyRecordEnabled') || newData.child('historyRecordEnabled').isBoolean()) && (!newData.hasChild('historyVisible') || newData.child('historyVisible').isBoolean())"
+        }
+      }
+    },
+
+    "history": {
+      "$circleId": {
+        "$uid": {
+          ".read": false,
+          "$day": {
+            ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists() && (auth.uid === $uid || root.child('sharePrefs').child($circleId).child($uid).child('historyVisible').val() === true)",
+            ".write": "auth != null && auth.uid === $uid && root.child('access').child($circleId).child($uid).exists() && (root.child('sharePrefs').child($circleId).child($uid).child('historyRecordEnabled').val() === true || !newData.exists())",
+            "$sampleId": {
+              ".validate": "newData.hasChildren(['lat', 'lng', 'accuracyM', 'updatedAtMs']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('accuracyM').isNumber() && newData.child('accuracyM').val() >= 0 && newData.child('updatedAtMs').isNumber() && newData.child('updatedAtMs').val() > now - 604800000"
+            }
+          }
         }
       }
     },

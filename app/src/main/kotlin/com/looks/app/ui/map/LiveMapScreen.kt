@@ -23,6 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +59,9 @@ import com.google.firebase.database.FirebaseDatabase
 import com.looks.app.data.LiveLocation
 import com.looks.app.tracking.TrackingState
 import com.looks.app.tracking.TrackingStatusMode
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -277,6 +281,7 @@ fun LiveMapScreen(
   var centered by rememberSaveable { mutableStateOf(false) }
   var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
   var showSosDialog by rememberSaveable { mutableStateOf(false) }
+  var showSharingOptions by rememberSaveable { mutableStateOf(false) }
   var ringTarget by remember { mutableStateOf<MemberLive?>(null) }
   val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
@@ -370,6 +375,19 @@ fun LiveMapScreen(
             modifier = Modifier.fillMaxWidth(),
           ) {
             Text("Add place at this location")
+          }
+          TextButton(
+            onClick = { showSharingOptions = true },
+            enabled = !state.busy,
+          ) {
+            Text("Sharing options")
+          }
+          if (state.sharing && state.expiresAtMs > 0) {
+            Text(
+              text = "Temporary share until ${formatClock(state.expiresAtMs)}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.primary,
+            )
           }
           Button(
             onClick = { showSosDialog = true },
@@ -508,6 +526,23 @@ fun LiveMapScreen(
       },
     )
   }
+
+  if (showSharingOptions) {
+    SharingOptionsDialog(
+      state = state,
+      onDismiss = { showSharingOptions = false },
+      onTemporary = { minutes ->
+        showSharingOptions = false
+        vm.setTemporaryShare(minutes)
+      },
+      onStop = {
+        showSharingOptions = false
+        vm.setSharing(false)
+      },
+      onHistoryRecord = vm::setHistoryRecording,
+      onHistoryVisible = vm::setHistoryVisible,
+    )
+  }
 }
 
 @Composable
@@ -593,6 +628,71 @@ private fun ageLabel(seconds: Long): String = when {
   seconds < 3600 -> "Updated ${seconds / 60}m ago"
   else -> "Updated ${seconds / 3600}h ago"
 }
+
+@Composable
+private fun SharingOptionsDialog(
+  state: LiveMapUiState,
+  onDismiss: () -> Unit,
+  onTemporary: (Int) -> Unit,
+  onStop: () -> Unit,
+  onHistoryRecord: (Boolean) -> Unit,
+  onHistoryVisible: (Boolean) -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Sharing options") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Temporary location sharing", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(onClick = { onTemporary(15) }) { Text("15 min") }
+          OutlinedButton(onClick = { onTemporary(60) }) { Text("1 hour") }
+          TextButton(onClick = onStop) { Text("Stop") }
+        }
+        HorizontalDivider()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Record history", style = MaterialTheme.typography.titleSmall)
+            Text(
+              "One point per 60 s or 75 m while sharing.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = state.historyRecordEnabled,
+            onCheckedChange = onHistoryRecord,
+          )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Show history to circle", style = MaterialTheme.typography.titleSmall)
+            Text(
+              "Members can replay your last 7 days.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = state.historyVisible,
+            onCheckedChange = onHistoryVisible,
+          )
+        }
+        Text(
+          "History records while live sharing is on. Samples older than 7 days are pruned.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text("Close") }
+    },
+  )
+}
+
+private fun formatClock(epochMs: Long): String =
+  SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMs))
 
 @Composable
 private fun AddPlaceDialog(
