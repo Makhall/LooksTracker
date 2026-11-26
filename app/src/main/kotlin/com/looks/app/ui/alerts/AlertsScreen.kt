@@ -14,18 +14,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.looks.app.data.CircleSummary
 import com.looks.app.ui.designsystem.LooksCard
 import com.looks.app.ui.designsystem.LooksSectionLabel
 import com.looks.app.ui.theme.LocalLooksExtendedColors
@@ -51,17 +55,21 @@ import java.util.Locale
 private enum class AlertFilter(val label: String) {
   All("All"),
   Places("Places"),
-  Sos("SOS"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsScreen(
+  circles: List<CircleSummary> = emptyList(),
+  onAddPlace: (CircleSummary) -> Unit = {},
+  onOpenCircles: () -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: AlertsViewModel = viewModel { AlertsViewModel() },
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   var filterName by rememberSaveable { mutableStateOf(AlertFilter.All.name) }
+  var showCirclePicker by rememberSaveable { mutableStateOf(false) }
+  var showNoCircles by rememberSaveable { mutableStateOf(false) }
   val filter = AlertFilter.valueOf(filterName)
   val now = remember { System.currentTimeMillis() }
 
@@ -69,7 +77,6 @@ fun AlertsScreen(
     when (filter) {
       AlertFilter.All -> true
       AlertFilter.Places -> item.type == "enter" || item.type == "exit"
-      AlertFilter.Sos -> item.type == "sos"
     }
   }
 
@@ -96,13 +103,23 @@ fun AlertsScreen(
     modifier = modifier,
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
     topBar = { TopAppBar(title = { Text("Alerts") }) },
+    floatingActionButton = {
+      ExtendedFloatingActionButton(
+        onClick = {
+          if (circles.isEmpty()) showNoCircles = true else showCirclePicker = true
+        },
+        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+        text = { Text("Add place") },
+      )
+    },
   ) { innerPadding ->
     Column(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 12.dp),
+        .padding(horizontal = 20.dp, vertical = 12.dp)
+        .padding(bottom = 88.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,6 +157,51 @@ fun AlertsScreen(
       }
     }
   }
+
+  if (showCirclePicker) {
+    AlertDialog(
+      onDismissRequest = { showCirclePicker = false },
+      title = { Text("Add place to") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          circles.forEach { circle ->
+            TextButton(
+              onClick = {
+                showCirclePicker = false
+                onAddPlace(circle)
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(circle.name, modifier = Modifier.fillMaxWidth())
+            }
+          }
+        }
+      },
+      confirmButton = {},
+      dismissButton = {
+        TextButton(onClick = { showCirclePicker = false }) { Text("Cancel") }
+      },
+    )
+  }
+
+  if (showNoCircles) {
+    AlertDialog(
+      onDismissRequest = { showNoCircles = false },
+      title = { Text("Add place") },
+      text = { Text("Create or join a circle before adding a place.") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showNoCircles = false
+            onOpenCircles()
+          },
+        ) { Text("Open Circles") }
+      },
+      dismissButton = {
+        TextButton(onClick = { showNoCircles = false }) { Text("Cancel") }
+      },
+    )
+  }
 }
 
 @Composable
@@ -167,7 +229,7 @@ private fun EmptyAlerts() {
       }
       Text("No alerts yet", style = MaterialTheme.typography.titleMedium)
       Text(
-        "Place arrivals, departures and SOS events will appear here.",
+        "Place arrivals and departures will appear here.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -179,26 +241,22 @@ private fun EmptyAlerts() {
 @Composable
 private fun AlertRow(item: AlertItem, now: Long) {
   val extended = LocalLooksExtendedColors.current
-  val icon = when (item.type) {
-    "enter" -> Icons.Filled.Home
-    "exit" -> Icons.Filled.Place
-    else -> Icons.Filled.Warning
+  val enter = item.type == "enter"
+  val icon = if (enter) Icons.Filled.Home else Icons.Filled.Place
+  val iconBackground = if (enter) {
+    extended.successContainer
+  } else {
+    MaterialTheme.colorScheme.primaryContainer
   }
-  val iconBackground = when (item.type) {
-    "enter" -> extended.successContainer
-    "exit" -> MaterialTheme.colorScheme.primaryContainer
-    else -> MaterialTheme.colorScheme.errorContainer
+  val iconColor = if (enter) {
+    extended.onSuccessContainer
+  } else {
+    MaterialTheme.colorScheme.onPrimaryContainer
   }
-  val iconColor = when (item.type) {
-    "enter" -> extended.onSuccessContainer
-    "exit" -> MaterialTheme.colorScheme.onPrimaryContainer
-    else -> MaterialTheme.colorScheme.onErrorContainer
-  }
-  val title = when (item.type) {
-    "enter" -> "${item.actorName} arrived at ${item.placeName ?: "a place"}"
-    "exit" -> "${item.actorName} left ${item.placeName ?: "a place"}"
-    "sos" -> "SOS from ${item.actorName}"
-    else -> "Alert from ${item.actorName}"
+  val title = if (enter) {
+    "${item.actorName} arrived at ${item.placeName ?: "a place"}"
+  } else {
+    "${item.actorName} left ${item.placeName ?: "a place"}"
   }
 
   Row(

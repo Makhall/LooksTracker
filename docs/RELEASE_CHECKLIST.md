@@ -1,21 +1,21 @@
-# Release checklist and zero-billing audit (P9)
+﻿# Release checklist and zero-billing audit (P9)
 
-> **Feature build (2026-11-26):** version **1.3.0** (`versionCode 16`), 19.66 MB,
-> SHA-256 `3c0463819b2745f5af1cfa449fb7b3a1fd2e11c697ff5302ceae3dce834cb491`.
+> **Feature build (2026-11-26):** version **1.4.0** (`versionCode 17`), 19.64 MB,
+> SHA-256 `c89ca5af6370ccd467b6375f62d91d807ade5c86872ba2ba6965f77fc9688f2d`.
 > Installed on both QA phones (Android 16 `6HSOUGQWFQZLXS7X`, Android 14
 > `x4xsfquwayrc6xjv`). This is not the P9 binary recorded below. The Worker is
-> deployed at version `a5965170-c1bc-4002-b6b6-04dded24d50b`.
+> deployed at version `5a61258d-7ef3-422b-bc41-02244f894a39`.
 ## QA artifact
 
 | Field | Value |
 |---|---|
 | Package | `com.looks.app` |
-| Version | **1.3.0** (`versionCode 16`) |
+| Version | **1.4.0** (`versionCode 17`) |
 | Min / target SDK | 29 / 36 |
 | ABI | arm64-v8a |
-| Size | 19.66 MB |
+| Size | 19.64 MB |
 | APK | `app/build/outputs/apk/release/app-release.apk` |
-| SHA-256 | `3c0463819b2745f5af1cfa449fb7b3a1fd2e11c697ff5302ceae3dce834cb491` |
+| SHA-256 | `c89ca5af6370ccd467b6375f62d91d807ade5c86872ba2ba6965f77fc9688f2d` |
 | Installed | Android 16 and Android 14 |
 | Signing | release keystore `C:\keys\looks-release.jks`, alias `looks` |
 
@@ -55,16 +55,16 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 ## Deployed backend
 
 - Worker: `https://looks-worker.siddiqmakhalli17.workers.dev` (version
-  `a5965170-c1bc-4002-b6b6-04dded24d50b`, health OK)
+  `5a61258d-7ef3-422b-bc41-02244f894a39`, health OK)
 - Firestore and RTDB rules: deployed (default deny)
 - Worker secret: `GOOGLE_SERVICE_ACCOUNT_JSON`
 - FCM: HTTP v1, `firebase.messaging` scope
 
 ## Test evidence
 
-- Firestore/RTDB rules: **27/27** emulator tests.
+- Firestore/RTDB rules: **26/26** emulator tests (SOS case removed).
 - Android unit tests: pass (auth, cadence, geofences).
-- Debug UAT: live map, geofence enter/exit + two-phone push, SOS + ack, ring +
+- Debug UAT: live map, geofence enter/exit + two-phone push, ring +
   stop/timeout, history replay/delete, temporary expiry `200 -> 401`.
 - Release UAT: email login on both phones, map render, FCM test push, remote
   ring (`Ring: ringing`), upgrade 1.0.0 -> 1.0.1.
@@ -92,6 +92,13 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   the diagonal-arrow control. The wide map attribution text was hidden and the
   MapLibre ⓘ remained. A locked Android 16 phone woke to the full-screen
   incoming ring after the permission gate.
+- **1.4.0 feature UAT (both phones, 2026-11-26):** SOS UI, Worker endpoints,
+  RTDB rules/nodes and existing SOS data removed. Alerts now has an Add place
+  FAB with a circle picker; the Map Sharing card is gone and a compact Live pill
+  remains. The blocking startup gate auto-requested Location and Notifications
+  on Android 14, blocked at 3/4 when background location was revoked, guided to
+  App settings, and opened the app after the grant. The separate Permissions
+  screen and Settings shortcut are removed; status rows remain in Settings.
 
 ## Post-release reset (2026-11-26)
 
@@ -103,7 +110,7 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   - Auth users 0 (test A/B deleted)
   - Firestore circles 0, users 0, invites 0
   - RTDB nodes cleared: access, live, presence, sharePrefs, history, events,
-    commands, commandAcks, ringCooldowns, sosCooldowns, sosAcks, viewerSessions
+    commands, commandAcks, ringCooldowns, viewerSessions
   - Both release apps cleared to the sign-in screen
 - **Signing backup**: `C:\keys\backup\2026-11-26\` plus
   `looks-signing-backup-2026-11-26.zip` (ZIP SHA-256
@@ -117,7 +124,7 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - Invalid FCM tokens are not pruned automatically; old device docs were removed
   manually during P9.
 - History records only while live sharing is on.
-- No in-app SOS/ring history screen.
+- No in-app ring history screen.
 - No invitation-revocation UI.
 - Screen-off testing was a five-minute locked/swiped-away run on Android 14,
   not the full 15/30/60-minute battery evaluation.
@@ -126,6 +133,11 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   implemented.
 - Full-screen intent behavior still needs Android 14 OEM review. The user can
   revoke the Full-screen alerts permission; some OEMs may still downgrade.
+- DND access and Full-screen alerts cannot be granted in-app; the blocking gate
+  sends the user to system settings. A device/enterprise profile that forbids
+  them will block the app.
+- Add Place from Alerts uses the last known self location. If there is no fix,
+  it asks the user to open the Map first.
 - Alerts rows are read-only; tap actions remain pending.
 - The ring path was verified with a test FCM payload, not a second signed-in
   phone on 1.3.0.
@@ -139,3 +151,4 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - Restore rules by checking out the previous `firebase/` files and re-running
   `firebase deploy --only firestore:rules,database`.
 - Worker rollback: redeploy the previous version from Git.
+

@@ -64,12 +64,6 @@ data class RingResult(
 )
 
 @Serializable
-data class SosResult(
-  val eventId: String,
-  val sent: Int,
-)
-
-@Serializable
 private data class NameRequest(val name: String)
 
 
@@ -103,19 +97,6 @@ private data class GeofenceEventRequest(
 
 @Serializable
 private data class RingRequest(val circleId: String, val targetUid: String)
-
-@Serializable
-private data class SosRequest(
-  val eventId: String,
-  val circleId: String,
-  val atMs: Long,
-  val lat: Double,
-  val lng: Double,
-  val accuracyM: Double,
-)
-
-@Serializable
-private data class SosAckRequest(val circleId: String, val eventId: String)
 
 class WorkerClient(
   private val baseUrl: String = WorkerConfig.BASE_URL,
@@ -236,32 +217,6 @@ class WorkerClient(
         json.encodeToString(RingRequest.serializer(), RingRequest(circleId, targetUid)),
       ),
     )
-
-  suspend fun sendSos(
-    eventId: String,
-    circleId: String,
-    atMs: Long,
-    lat: Double,
-    lng: Double,
-    accuracyM: Double,
-  ): SosResult =
-    json.decodeFromString(
-      SosResult.serializer(),
-      post(
-        "/v1/events/sos",
-        json.encodeToString(
-          SosRequest.serializer(),
-          SosRequest(eventId, circleId, atMs, lat, lng, accuracyM),
-        ),
-      ),
-    )
-
-  suspend fun ackSos(circleId: String, eventId: String) {
-    post(
-      "/v1/events/sos/ack",
-      json.encodeToString(SosAckRequest.serializer(), SosAckRequest(circleId, eventId)),
-    )
-  }
 
   private suspend fun post(path: String, body: String): String = withContext(Dispatchers.IO) {
     val token = auth.currentUser?.getIdToken(false)?.await()?.token

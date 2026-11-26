@@ -10,12 +10,12 @@ circle. It is **not** an emergency service or a guaranteed tracking system.
 - Location: live coordinates, accuracy, speed, motion, battery state.
 - History (opt-in): sampled GPS points for up to 7 days.
 - Places: names, coordinates, radius, alert settings.
-- Events: arrivals/departures, SOS, acknowledgements, ring commands.
+- Events: arrivals/departures and ring commands.
 
 ## Why
 
 To show consenting circle members each other's approximate location, send
-arrival/departure alerts, and support SOS/ring within the circle.
+arrival/departure alerts, and support ring within the circle.
 
 ## Who can see it
 
@@ -60,4 +60,5 @@ services. A powered-off or force-stopped phone cannot be tracked or rung.
 ## Contact
 
 The project owner controls the Firebase project and the Cloudflare Worker.
+
 

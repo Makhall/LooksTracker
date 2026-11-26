@@ -99,18 +99,6 @@
     "ringCooldowns": {
       ".read": false,
       ".write": false
-    },
-
-    "sosCooldowns": {
-      ".read": false,
-      ".write": false
-    },
-
-    "sosAcks": {
-      "$circleId": {
-        ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
-        ".write": false
-      }
     }
   }
 }

@@ -714,7 +714,6 @@ private fun SettingsPreview() {
       state = AuthUiState(user = user, loading = false),
       themeMode = LooksThemeMode.System,
       onThemeModeChange = {},
-      onOpenPermissions = {},
       onSignOut = {},
       onGoogleToken = {},
       onGoogleError = {},

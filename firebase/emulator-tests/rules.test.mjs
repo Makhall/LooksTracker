@@ -316,7 +316,7 @@ describe('geofence events', () => {
   });
 });
 
-describe('SOS and ring rules', () => {
+describe('Ring rules', () => {
   it('commands are recipient-only and client-write denied', async () => {
     const circle = 'p7a';
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
@@ -364,26 +364,6 @@ describe('SOS and ring rules', () => {
     await assertFails(set(ref(a, 'commandAcks/bob/cmd2'), ack));
   });
 
-  it('sos acks are member-readable and client-write denied', async () => {
-    const circle = 'p7c';
-    await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      const db = ctx.database();
-      await set(ref(db, `access/${circle}/alice`), { role: 'member' });
-      await set(ref(db, `access/${circle}/bob`), { role: 'member' });
-      await set(ref(db, `sosAcks/${circle}/e1/alice`), { atMs: Date.now(), name: 'Alice' });
-    });
-
-    const a = testEnv.authenticatedContext('alice').database();
-    const b = testEnv.authenticatedContext('bob').database();
-    const outsider = testEnv.authenticatedContext('mallory').database();
-
-    await assertSucceeds(get(ref(a, `sosAcks/${circle}/e1`)));
-    await assertSucceeds(get(ref(b, `sosAcks/${circle}/e1`)));
-    await assertFails(get(ref(outsider, `sosAcks/${circle}/e1`)));
-    await assertFails(
-      set(ref(a, `sosAcks/${circle}/e1/bob`), { atMs: Date.now(), name: 'Bob' }),
-    );
-  });
 });
 
 describe('history rules', () => {

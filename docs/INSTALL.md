@@ -27,17 +27,13 @@ with the same key.
 ## Daily use
 
 - **Live map**: member markers, accuracy, battery, freshness, recenter.
-- **Temporary sharing**: expires server-side even if the phone goes offline.
-- **Places**: add a place at your current location, set radius, receive
-  arrival/departure alerts.
-- **History**: opt in under Sharing options; view the last 7 days as a GPS
-  trace; delete a day.
-- **Ring**: opt in on Home ("Allow family to ring my phone"); a member can ring
-  you for up to 20 seconds; stop from the notification.
-- **SOS**: red SOS button; confirm; circle members get a high-priority alert and
-  can acknowledge. **Not a substitute for emergency services.**
-- **Stop**: the share switch, Sharing options -> Stop, or the persistent
-  notification's Stop action.
+- **Places**: add a place from Alerts (circle picker), long-press the map or
+  use a member's current location, set radius and receive arrival/departure
+  alerts.
+- **History**: seven-day GPS trace with addresses and stop/drive timeline.
+- **Ring**: a circle member can ring you for up to 20 seconds; full-screen
+  alerts wake the lock screen, and DND access keeps the alarm stream working.
+- **Stop sharing**: leave the circle. There is no per-circle sharing toggle.
 
 ## Phone settings (important on Xiaomi/Redmi)
 
@@ -54,8 +50,7 @@ with the same key.
 | Location stale | GPS on, precise location permission, sharing on, battery restriction |
 | No alerts | Notification permission, FCM/Play services, battery saver, force-stop |
 | Map blank | Internet; OpenFreeMap availability; coordinates still shown in cards |
-| Ring not heard | Ring opt-in, volume/DND, force-stopped app |
-| SOS not delivered | Network/Worker/FCM; app shows a failure and asks you to call directly |
+| Ring not heard | Full-screen alerts permission, volume/DND, force-stopped app |
 | Cannot install update | Same signing key; uninstall only if you accept data loss |
 
 ## Uninstall and data

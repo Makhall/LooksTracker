@@ -1,5 +1,10 @@
 package com.looks.app.ui.shell
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.auth.AuthUiState
@@ -46,7 +52,6 @@ import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.circles.CirclesViewModel
 import com.looks.app.ui.history.HistoryScreen
 import com.looks.app.ui.member.MemberDetailScreen
-import com.looks.app.ui.permissions.PermissionsScreen
 import com.looks.app.ui.place.PlaceEditScreen
 import com.looks.app.ui.settings.SettingsScreen
 import com.looks.app.ui.settings.SettingsViewModel
@@ -92,11 +97,11 @@ fun MainShell(
   val selectedTab = MainTab.valueOf(selectedTabName)
   var historyCircle by remember { mutableStateOf<CircleSummary?>(null) }
   var circleDetailVisible by remember { mutableStateOf(false) }
-  var showPermissions by remember { mutableStateOf(false) }
   var placeEditor by remember { mutableStateOf<PlaceEditorRequest?>(null) }
   var selectedMember by remember { mutableStateOf<MemberDetailRequest?>(null) }
   val context = LocalContext.current
   val showNavLabels = LocalDensity.current.fontScale < 1.5f
+  val mapState by mapViewModel.uiState.collectAsStateWithLifecycle()
 
   LaunchedEffect(user.uid) {
     runCatching { DeviceRepository(context.applicationContext).register() }
@@ -104,14 +109,6 @@ fun MainShell(
 
   BackHandler(enabled = historyCircle != null) {
     historyCircle = null
-  }
-
-  if (showPermissions) {
-    PermissionsScreen(
-      onBack = { showPermissions = false },
-      onDone = { showPermissions = false },
-    )
-    return
   }
 
   placeEditor?.let { request ->
@@ -201,9 +198,6 @@ fun MainShell(
         MainTab.Map -> MapTab(
           viewModel = mapViewModel,
           onOpenCircles = { selectedTabName = MainTab.Circles.name },
-          onAddPlace = { circleId, lat, lng ->
-            placeEditor = PlaceEditorRequest(circleId, lat, lng)
-          },
           onOpenMember = { circle, member ->
             selectedMember = MemberDetailRequest(
               circle = circle,
@@ -236,12 +230,25 @@ fun MainShell(
           },
           showBack = false,
           onDetailVisibilityChanged = { circleDetailVisible = it },
-          onJoined = { showPermissions = true },
           viewModel = viewModel(key = "circles-${user.uid}") {
             CirclesViewModel(CirclesRepository())
           },
         )
         MainTab.Alerts -> AlertsScreen(
+          circles = mapState.circles,
+          onAddPlace = { circle ->
+            val location = lastKnownLocation(context)
+            if (location == null) {
+              Toast.makeText(
+                context,
+                "Waiting for your location. Open the map and try again.",
+                Toast.LENGTH_LONG,
+              ).show()
+            } else {
+              placeEditor = PlaceEditorRequest(circle.id, location.first, location.second)
+            }
+          },
+          onOpenCircles = { selectedTabName = MainTab.Circles.name },
           viewModel = viewModel(key = "alerts-${user.uid}") { AlertsViewModel() },
         )
         MainTab.Settings -> SettingsScreen(
@@ -249,7 +256,6 @@ fun MainShell(
           state = authState,
           themeMode = themeMode,
           onThemeModeChange = settings::setThemeMode,
-          onOpenPermissions = { showPermissions = true },
           onSignOut = {
             onClearMessages()
             onSignOut()
@@ -261,4 +267,26 @@ fun MainShell(
       }
     }
   }
+}
+
+@SuppressLint("MissingPermission")
+private fun lastKnownLocation(context: android.content.Context): Pair<Double, Double>? {
+  val fine = ContextCompat.checkSelfPermission(
+    context,
+    Manifest.permission.ACCESS_FINE_LOCATION,
+  ) == PackageManager.PERMISSION_GRANTED
+  val coarse = ContextCompat.checkSelfPermission(
+    context,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+  ) == PackageManager.PERMISSION_GRANTED
+  if (!fine && !coarse) return null
+
+  val manager = context.getSystemService(LocationManager::class.java) ?: return null
+  return listOf(
+    LocationManager.GPS_PROVIDER,
+    LocationManager.NETWORK_PROVIDER,
+    LocationManager.PASSIVE_PROVIDER,
+  ).firstNotNullOfOrNull { provider ->
+    runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+  }?.let { it.latitude to it.longitude }
 }

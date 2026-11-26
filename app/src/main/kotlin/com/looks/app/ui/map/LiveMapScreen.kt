@@ -1,10 +1,5 @@
 ﻿package com.looks.app.ui.map
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -30,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,11 +43,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
@@ -104,7 +96,6 @@ fun LiveMapScreen(
   modifier: Modifier = Modifier,
   showTopBar: Boolean = true,
   showBack: Boolean = true,
-  onAddPlace: (Double, Double) -> Unit = { _, _ -> },
   onOpenMember: (MemberLive) -> Unit = {},
 ) {
   val context = LocalContext.current
@@ -145,50 +136,6 @@ fun LiveMapScreen(
     onDispose {
       job.cancel()
       viewerSession?.removeValue()
-    }
-  }
-
-  val permissionLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestMultiplePermissions(),
-  ) {
-    val fine = ContextCompat.checkSelfPermission(
-      context,
-      Manifest.permission.ACCESS_FINE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
-    val coarse = ContextCompat.checkSelfPermission(
-      context,
-      Manifest.permission.ACCESS_COARSE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
-    if (fine || coarse) {
-      vm.setSharing(true)
-    } else {
-      vm.showError("Location permission is required to share your position.")
-    }
-  }
-
-  val onEnableSharing: () -> Unit = {
-    val fine = ContextCompat.checkSelfPermission(
-      context,
-      Manifest.permission.ACCESS_FINE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
-    val coarse = ContextCompat.checkSelfPermission(
-      context,
-      Manifest.permission.ACCESS_COARSE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
-    val notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
-      context,
-      Manifest.permission.POST_NOTIFICATIONS,
-    ) == PackageManager.PERMISSION_GRANTED
-
-    if (fine && coarse && notifications) {
-      vm.setSharing(true)
-    } else {
-      val requested = buildList {
-        if (!fine) add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (!coarse) add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (!notifications) add(Manifest.permission.POST_NOTIFICATIONS)
-      }
-      permissionLauncher.launch(requested.toTypedArray())
     }
   }
 
@@ -300,8 +247,6 @@ fun LiveMapScreen(
   }
 
   var centered by rememberSaveable { mutableStateOf(false) }
-  var showSosDialog by rememberSaveable { mutableStateOf(false) }
-  val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
     if (styleReady && !centered && focus != null) {
       map?.animateCamera(
@@ -341,90 +286,22 @@ fun LiveMapScreen(
         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
       }
 
-      Surface(
+      LooksStatusPill(
+        text = when {
+          tracking.mode == TrackingStatusMode.INTERRUPTED -> "Needs access"
+          !state.sharing -> "Off"
+          !tracking.running -> "Starting"
+          else -> "Live"
+        },
+        tone = when {
+          tracking.mode == TrackingStatusMode.INTERRUPTED -> LooksStatusTone.Warning
+          state.sharing -> LooksStatusTone.Positive
+          else -> LooksStatusTone.Neutral
+        },
         modifier = Modifier
-          .align(Alignment.TopCenter)
-          .fillMaxWidth()
+          .align(Alignment.TopEnd)
           .padding(12.dp),
-        shape = LooksTokens.CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
-        border = BorderStroke(
-          1.dp,
-          MaterialTheme.colorScheme.outlineVariant.copy(alpha = LooksTokens.OutlineAlpha),
-        ),
-      ) {
-        Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text("Sharing", style = MaterialTheme.typography.titleMedium)
-              Text(
-                text = when {
-                  !state.sharing -> "Off - you are not sharing"
-                  tracking.mode == TrackingStatusMode.INTERRUPTED -> tracking.detail
-                  !tracking.running -> "Starting..."
-                  else -> tracking.detail
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = when {
-                  tracking.mode == TrackingStatusMode.INTERRUPTED ->
-                    MaterialTheme.colorScheme.error
-                  state.sharing -> MaterialTheme.colorScheme.primary
-                  else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-              )
-            }
-            LooksStatusPill(
-              text = when {
-                tracking.mode == TrackingStatusMode.INTERRUPTED -> "Needs access"
-                state.sharing -> "On"
-                else -> "Off"
-              },
-              tone = when {
-                tracking.mode == TrackingStatusMode.INTERRUPTED -> LooksStatusTone.Warning
-                state.sharing -> LooksStatusTone.Positive
-                else -> LooksStatusTone.Neutral
-              },
-            )
-          }
-          val error = state.error
-          if (error != null) {
-            Text(
-              text = error,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.error,
-            )
-          }
-          val message = state.message
-          if (message != null) {
-            Text(
-              text = message,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.primary,
-            )
-          }
-          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (!state.sharing || tracking.mode == TrackingStatusMode.INTERRUPTED) {
-              TextButton(
-                onClick = onEnableSharing,
-                enabled = !state.busy,
-              ) {
-                Text("Allow location")
-              }
-            }
-            TextButton(
-              onClick = {
-                selfLocation?.let { onAddPlace(it.lat, it.lng) }
-              },
-              enabled = !state.busy && selfLocation != null,
-            ) {
-              Text("Add place")
-            }
-          }
-        }
-      }
+      )
 
       Surface(
         onClick = {
@@ -461,23 +338,6 @@ fun LiveMapScreen(
             },
           )
         }
-      }
-
-      Surface(
-        onClick = { showSosDialog = true },
-        enabled = !state.busy,
-        modifier = Modifier
-          .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = bottomOverlayHeight + 12.dp),
-        shape = LooksTokens.CardShape,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-      ) {
-        Text(
-          "SOS",
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
-          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-        )
       }
 
       Surface(
@@ -521,31 +381,6 @@ fun LiveMapScreen(
     }
   }
 
-  if (showSosDialog) {
-    AlertDialog(
-      onDismissRequest = { showSosDialog = false },
-      title = { Text("Send SOS?") },
-      text = {
-        Text(
-          "This alerts your circle. It is not a substitute for emergency services; " +
-            "call local emergency services if you are in danger.",
-        )
-      },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            showSosDialog = false
-            vm.sendSos()
-          },
-        ) {
-          Text("Send SOS", color = MaterialTheme.colorScheme.error)
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { showSosDialog = false }) { Text("Cancel") }
-      },
-    )
-  }
 }
 
 @Composable

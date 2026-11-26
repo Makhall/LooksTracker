@@ -57,9 +57,6 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.Looks" />
 
-        <receiver
-            android:name=".messaging.SosAckReceiver"
-            android:exported="false" />
     </application>
 
 </manifest>

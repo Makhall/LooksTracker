@@ -1,4 +1,4 @@
-# Firebase and Cloudflare quota budget (Spark / Free)
+﻿# Firebase and Cloudflare quota budget (Spark / Free)
 
 ## Hard limits used by the design
 
@@ -14,7 +14,7 @@
 | Auth | Google + email/password; SMS needs billing | no phone auth |
 | FCM | free transport | Worker HTTP v1 sends |
 | Cloud Functions | requires Blaze | not used |
-| Cloudflare Workers | 100,000 req/day, 10 ms CPU | only discrete events, invites, SOS/ring, not GPS |
+| Cloudflare Workers | 100,000 req/day, 10 ms CPU | only discrete events, invites, ring, not GPS |
 
 ## Budget estimates
 
@@ -23,7 +23,7 @@
 - History: 1 point/60 s/user = 1,440/day; 7 days ≈ 10k points/user.
 - RTDB downloads: target below 5 GB/month; investigate above 7 GB; throttle
   listeners/boost near 8 GB.
-- Worker: geofence/event/SOS/ring traffic is user-driven; far below 100k/day.
+- Worker: geofence/event/ring traffic is user-driven; far below 100k/day.
 - FCM: one send per recipient per event; no per-location pushes.
 
 ## Monitoring
@@ -35,3 +35,4 @@
   never enable billing.
 
 Quotas and free-plan terms can change; recheck at release time.
+

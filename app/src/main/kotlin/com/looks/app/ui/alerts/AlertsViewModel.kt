@@ -79,6 +79,7 @@ class AlertsViewModel(
   ) { events, members ->
     val names = members.associate { it.uid to it.displayName }
     events.mapNotNull { event ->
+      if (event.type != "enter" && event.type != "exit") return@mapNotNull null
       if (event.expiresAtMs < System.currentTimeMillis()) return@mapNotNull null
       AlertItem(
         id = event.id,

@@ -11,7 +11,6 @@ class LooksApp : Application() {
     super.onCreate()
     MapLibre.getInstance(this)
     createAlertChannel()
-    createSosChannel()
   }
 
   private fun createAlertChannel() {
@@ -29,18 +28,4 @@ class LooksApp : Application() {
     }
   }
 
-  private fun createSosChannel() {
-    val manager = getSystemService(NotificationManager::class.java)
-    if (manager.getNotificationChannel(LooksMessagingService.SOS_CHANNEL_ID) == null) {
-      manager.createNotificationChannel(
-        NotificationChannel(
-          LooksMessagingService.SOS_CHANNEL_ID,
-          "SOS alerts",
-          NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-          description = "Emergency alerts from family members"
-        },
-      )
-    }
-  }
 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looks.app.auth.AuthViewModel
 import com.looks.app.feature.auth.AuthScreen
+import com.looks.app.ui.permissions.PermissionGate
 import com.looks.app.ui.settings.SettingsViewModel
 import com.looks.app.ui.shell.MainShell
 import com.looks.app.ui.theme.LooksThemeMode
@@ -33,17 +34,19 @@ fun MainNavigation(
       onError = authViewModel::showError,
       onClearMessages = authViewModel::clearMessages,
     )
-    else -> MainShell(
-      user = user,
-      authState = state,
-      themeMode = themeMode,
-      settings = settings,
-      onSignOut = authViewModel::signOut,
-      onGoogleToken = authViewModel::linkGoogle,
-      onGoogleError = authViewModel::showError,
-      onResendVerification = authViewModel::resendVerification,
-      onClearMessages = authViewModel::clearMessages,
-    )
+    else -> PermissionGate {
+      MainShell(
+        user = user,
+        authState = state,
+        themeMode = themeMode,
+        settings = settings,
+        onSignOut = authViewModel::signOut,
+        onGoogleToken = authViewModel::linkGoogle,
+        onGoogleError = authViewModel::showError,
+        onResendVerification = authViewModel::resendVerification,
+        onClearMessages = authViewModel::clearMessages,
+      )
+    }
   }
 }
 

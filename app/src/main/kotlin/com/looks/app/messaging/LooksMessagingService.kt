@@ -26,7 +26,6 @@ class LooksMessagingService : FirebaseMessagingService() {
     android.util.Log.i("LooksFcm", "type=${data["type"]}")
     when (data["type"]) {
       "ring" -> handleRing(data)
-      "sos" -> handleSos(data)
       else -> handleSimple(data)
     }
   }
@@ -79,47 +78,6 @@ class LooksMessagingService : FirebaseMessagingService() {
     NotificationManagerCompat.from(this).notify(commandId.hashCode(), notification)
   }
 
-  private fun handleSos(data: Map<String, String>) {
-    if (!canNotify()) return
-    val circleId = data["circleId"] ?: return
-    val eventId = data["eventId"] ?: return
-    val notificationId = eventId.hashCode()
-
-    val ackIntent = Intent(this, SosAckReceiver::class.java).apply {
-      putExtra(SosAckReceiver.EXTRA_CIRCLE_ID, circleId)
-      putExtra(SosAckReceiver.EXTRA_EVENT_ID, eventId)
-      putExtra(SosAckReceiver.EXTRA_NOTIFICATION_ID, notificationId)
-    }
-    val ackPending = PendingIntent.getBroadcast(
-      this,
-      notificationId,
-      ackIntent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    val openPending = PendingIntent.getActivity(
-      this,
-      0,
-      Intent(this, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-      },
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    val notification = NotificationCompat.Builder(this, SOS_CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.ic_dialog_alert)
-      .setContentTitle(data["title"] ?: "SOS")
-      .setContentText(data["body"] ?: "Open Looks for details.")
-      .setStyle(NotificationCompat.BigTextStyle().bigText(data["body"] ?: ""))
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setAutoCancel(true)
-      .setContentIntent(openPending)
-      .addAction(0, "Acknowledge", ackPending)
-      .build()
-
-    NotificationManagerCompat.from(this).notify(notificationId, notification)
-  }
-
   private fun handleSimple(data: Map<String, String>) {
     if (!canNotify()) return
     val title = data["title"] ?: "Looks"
@@ -155,6 +113,5 @@ class LooksMessagingService : FirebaseMessagingService() {
 
   companion object {
     const val ALERTS_CHANNEL_ID = "looks_alerts"
-    const val SOS_CHANNEL_ID = "looks_sos"
   }
 }

@@ -23,8 +23,11 @@ fixed responsive Settings, status rows, permission rows, navigation labels,
 and map overlays. Version 1.3 adds the full-screen ring permission gate, an
 interactive Add Place map with member-location snapshots, a live PIN countdown,
 a theme-aware recenter control, inline Member map expansion, and ⓘ-only
-attribution. Remaining external gates: Play background-location declaration
-and Android 14 full-screen-intent review.
+attribution. Version 1.4 removes SOS (including Worker/rules/data), adds the
+Alerts Add Place FAB with circle picker, removes the Map Sharing card in favor
+of a compact Live pill, and replaces the separate Permissions screen with a
+blocking post-sign-in permission gate. Remaining external gates: Play
+background-location declaration and Android 14 full-screen-intent review.
 
 ## 1. Decisions taken
 
@@ -176,8 +179,7 @@ Dynamic type: sp throughout; tested at 200%.
 - **Avatars**: 40/32/24 dp initials on primaryContainer; optional online dot.
 - **Badges**: 12 dp pill, labelSmall; low battery uses errorContainer.
 - **Map overlays**: floating cards 20 dp + hairline border, 12 dp margins;
-  non-interactive sharing-status pill; member carousel; SOS FAB 56 dp
-  errorContainer; recenter FAB.
+  compact live status pill, member carousel and recenter FAB.
 - **Bottom navigation**: 80 dp, `surfaceContainer`, 3–4 items, active
   pill primaryContainer, animated indicator, labels labelMedium.
 - **Alert rows**: event icon, title, relative time, unread dot.
@@ -192,7 +194,6 @@ Dynamic type: sp throughout; tested at 200%.
 - Expandable sections: 250 ms height + fade; chevron rotates 200 ms; reduced
   motion fades only.
 - First-load lists: 30 ms stagger, fade + 8 dp slide, once.
-- SOS pulse: two cycles then static.
 - Incoming ring: two pulse cycles, then static; reduced motion stays static.
 - Reduced motion: respect animator scale/accessibility; fades only.
 
@@ -250,7 +251,6 @@ and that the app is not an emergency service.
 │         MAP + markers      │
 │         + accuracy         │
 │         + places           │
-│                     [SOS]  │
 │                     [◎]    │
 │  ┌ member carousel ─────┐  │
 │  │ [A 12s ±10m 55%] ... │  │
@@ -259,9 +259,9 @@ and that the app is not an emergency service.
 └────────────────────────────┘
 ```
 
-No sharing toggle. Joining a circle is the consent action; the map only shows
-the current state, cadence and audience. Temporary sharing and history toggles
-are removed. Tapping a member card opens Member detail; the card itself has no
+No sharing toggle. Joining a circle is the consent action. The old Sharing card
+is removed; a compact Live/Off status pill remains. Add Place now lives in the
+Alerts tab. Tapping a member card opens Member detail; the card itself has no
 Ring action, because Ring lives in Member detail. The recenter control is a
 white Google-Maps-style circle with a blue crosshair.
 
@@ -338,22 +338,22 @@ Incoming ring is implemented as `RingActivity` with a full-screen intent:
 “Incoming ring”, family context, avatar, sender name, “is ringing your phone”,
 chips for Up to 20 s / Alarm stream / DND access, primary Stop ring, secondary
 Open map. No call UI. Stops automatically after 20 s. On Android 14+ the
-Permissions screen and Settings gate setup on the system Full-screen alerts
-permission; with it granted, the activity wakes and shows over the lock screen.
+blocking permission gate and Settings status rows set up the system Full-screen
+alerts permission; with it granted, the activity wakes and shows over the lock screen.
 Android may still downgrade to a notification when the permission is revoked or
 OEM policy blocks it.
 
 ### Consent & permissions
 
-Target: post-sign-in / first-join setup with hero, consent summary, permission
-steps for Location, Notifications, Full-screen alerts and Do Not Disturb access,
-progress, and Continue gated on required grants. Permissions cannot be granted
-silently. Implemented: the dedicated `PermissionsScreen` opens after the first
-create/join and from Settings. One Location row opens App settings with the
-instruction Permissions → Location → Allow all the time; it only shows Granted
-when both foreground and background are present. Full-screen alerts uses the
-Android 14+ app permission and is always granted on older versions. Continue
-requires all four steps.
+Target: post-sign-in setup before the main shell. A blocking `PermissionGate`
+auto-requests Location and Notifications on first entry and sends background
+location, Full-screen alerts and DND access to their system settings pages. It
+shows a warning, progress and an Open app settings action; the main UI is only
+composed when all four are granted. The separate Permissions screen and its
+Settings shortcut are removed. Settings keeps read-only status rows and system
+settings shortcuts. Permissions are rechecked on every app open/resume.
+Location requires both foreground and background/all-the-time access;
+Full-screen alerts is always granted before Android 14.
 
 ### Alerts
 
@@ -363,8 +363,6 @@ requires all four steps.
 │ Today                      │
 │ ● p2.phone.b arrived Home   │
 │   2 min ago                │
-│ ● SOS acknowledged         │
-│   10 min ago               │
 │ Yesterday                  │
 │ ● p2.phone.a left Work     │
 │                            │
@@ -373,9 +371,10 @@ requires all four steps.
 ```
 
 Read-only events from RTDB (member-readable); the implemented feed loads all
-member circles, maps actor UIDs to member names, filters All/Places/SOS, groups
+member circles, maps actor UIDs to member names, filters All/Places, groups
 by day and hides expired events. Ring events are not in this feed yet; tap
-actions are pending.
+actions are pending. A floating **Add place** action opens a circle picker and
+then the Place add/edit screen.
 
 ### History
 
@@ -392,15 +391,14 @@ and Geocoder addresses resolve off the main thread.
 Account, ringing (always on, DND access status, alarm stream), appearance
 (System/Dark/Light/Dynamic), background-location status, read-only privacy
 status (sharing in circles, 7-day retention), sign out. No ringing opt-in
-toggle, no per-circle history toggle and no clear-history action. DND access has
-a Grant action in Settings; the dedicated Permissions screen also runs as the
-first-join setup. If access is declined or later revoked, the row shows
-“Not granted” and ringing remains best effort.
+toggle, no per-circle history toggle and no clear-history action. DND and
+Full-screen alerts have status rows and system settings actions; the blocking
+startup gate is the only permission onboarding. If access is declined or later
+revoked, the startup gate blocks the app and the rows show Action needed.
 
 ### Dialogs
 
 Join consent (blocking; live location, history, ringing, limits), ring
-confirmation, remove-member confirmation, delete-place confirmation, SOS
 confirmation. The old sharing-options dialog (15 min / 1 hour / Stop; record
 history; show history) is removed.
 
@@ -411,7 +409,6 @@ and Dark in dark mode, following the app theme. No API key, registration,
 billing account or paid tiles. MapLibre's ⓘ control keeps the required attribution; the wide text label is hidden. If the public service is unavailable, the map chrome, member and place
 overlays remain, but base tiles need network access.
 
-Overlays: members cyan/green, accuracy primary 12%, places amber 10%, SOS error.
 The recenter button is a white circle with a blue crosshair and no follow mode.
 
 ## 11. Accessibility

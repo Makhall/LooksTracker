@@ -48,7 +48,6 @@ import com.looks.app.ui.map.MemberLive
 fun MapTab(
   viewModel: MapTabViewModel,
   onOpenCircles: () -> Unit,
-  onAddPlace: (String, Double, Double) -> Unit,
   onOpenMember: (CircleSummary, MemberLive) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -90,9 +89,6 @@ fun MapTab(
           onBack = {},
           showTopBar = false,
           showBack = false,
-          onAddPlace = { lat, lng ->
-            state.selected?.let { circle -> onAddPlace(circle.id, lat, lng) }
-          },
           onOpenMember = { member ->
             state.selected?.let { circle -> onOpenMember(circle, member) }
           },

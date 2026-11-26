@@ -16,11 +16,9 @@ import com.looks.app.data.Place
 import com.looks.app.data.PlacesRepository
 import com.looks.app.data.SharePrefsRepository
 import com.looks.app.data.WorkerClient
-import com.looks.app.data.WorkerException
 import com.looks.app.data.toLiveLocation
 import com.looks.app.tracking.TrackingController
 import com.looks.app.tracking.TrackingState
-import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -252,53 +250,6 @@ class LiveMapViewModel(
         }
       }
     }
-  }
-
-  fun sendSos() {
-    val self = _state.value.members.firstOrNull { it.isSelf }?.location
-    if (self == null) {
-      showError("Waiting for your location before sending SOS.")
-      return
-    }
-
-    viewModelScope.launch {
-      _state.update { it.copy(busy = true, error = null, message = null) }
-      try {
-        val result = worker.sendSos(
-          eventId = UUID.randomUUID().toString(),
-          circleId = circleId,
-          atMs = System.currentTimeMillis(),
-          lat = self.lat,
-          lng = self.lng,
-          accuracyM = self.accuracyM,
-        )
-        _state.update {
-          it.copy(
-            busy = false,
-            message = if (result.sent > 0) {
-              "SOS sent to ${result.sent} member device(s)."
-            } else {
-              "SOS recorded, but no other device received it."
-            },
-          )
-        }
-      } catch (t: Throwable) {
-        _state.update {
-          it.copy(
-            busy = false,
-            error = "SOS relay failed - call directly. ${actionError(t)}",
-          )
-        }
-      }
-    }
-  }
-
-  private fun actionError(t: Throwable): String = when (t) {
-    is WorkerException -> when (t.code) {
-      "not_member" -> "You are no longer a member of this circle."
-      else -> "Request failed (${t.code})."
-    }
-    else -> t.localizedMessage ?: "Request failed."
   }
 
   fun clearMessages() {
