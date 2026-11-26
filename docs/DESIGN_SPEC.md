@@ -10,8 +10,9 @@ mockups are approved.
 
 Status: the visual gate is approved. Phase 1 (Inter, theme, tokens, components
 and Compose previews) and Phase 2 (bottom-nav shell, appearance setting, theme
-plumbing) are implemented. Screen migration, permissions and forced alerts are
-not.
+plumbing) are implemented. Phase 3a has migrated Auth, Circles, History, the Map
+overlays and Settings to the new components. Member detail, Place edit, Incoming
+ring, Permissions, behavior and forced alerts remain.
 
 ## 1. Decisions taken
 
@@ -400,7 +401,8 @@ ring sender announced; full-screen ring has a notification fallback.
    Member detail and the remaining screens.
 2. **Shell** (implemented): bottom navigation, appearance setting, theme
    plumbing.
-3. **Screens**: Auth, Map, Circles/detail, Member detail, Place add/edit,
+3. **Screens** (partially implemented: Auth, Circles, History, Map overlays,
+   Settings): Auth, Map, Circles/detail, Member detail, Place add/edit,
    Incoming ring, Consent & permissions, History, Settings, dialogs.
 4. **Consent behavior**: forced self-sharing, permission setup (background
    location, notifications, DND access), full-screen incoming ring, forced
