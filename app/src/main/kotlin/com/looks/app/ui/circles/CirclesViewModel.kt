@@ -8,6 +8,7 @@ import com.looks.app.data.CircleMember
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
 import com.looks.app.data.InviteCreated
+import com.looks.app.data.SharePrefsRepository
 import com.looks.app.data.WorkerException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ data class CirclesUiState(
 class CirclesViewModel(
   private val repository: CirclesRepository,
   private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+  private val sharePrefsRepository: SharePrefsRepository = SharePrefsRepository(),
 ) : ViewModel() {
 
   private val uid = auth.currentUser?.uid
@@ -93,6 +95,15 @@ class CirclesViewModel(
     if (name.isBlank()) return showError("Enter a circle name.")
     perform {
       val created = repository.createCircle(name.trim())
+      runCatching {
+        sharePrefsRepository.updatePrefs(
+          circleId = created.circleId,
+          liveEnabled = true,
+          expiresAtMs = 0L,
+          historyRecordEnabled = true,
+          historyVisible = true,
+        )
+      }
       selectedId.value = created.circleId
       _state.update {
         it.copy(
@@ -107,6 +118,15 @@ class CirclesViewModel(
     if (code.isBlank()) return showError("Enter an invite code.")
     perform {
       val result = repository.redeem(code.trim())
+      runCatching {
+        sharePrefsRepository.updatePrefs(
+          circleId = result.circleId,
+          liveEnabled = true,
+          expiresAtMs = 0L,
+          historyRecordEnabled = true,
+          historyVisible = true,
+        )
+      }
       selectedId.value = result.circleId
       _state.update {
         it.copy(
