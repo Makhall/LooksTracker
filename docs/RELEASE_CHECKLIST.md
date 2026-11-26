@@ -1,12 +1,12 @@
 # Release checklist and zero-billing audit (P9)
 
-> **Phase 1 build check (2026-11-26):** `app/build/outputs/apk/release/app-release.apk`
-> was rebuilt for the UI design-system check at version 1.0.1 (`versionCode 2`).
-> It is **not** the P9 binary recorded below and was **not** installed on either
-> phone. The installed P9 release is unchanged. The recorded P9 SHA-256 is the
-> release evidence; rebuild from commit `558c7c0` to reproduce a P9 artifact.
-> Phase 1 check: 19.58 MB, SHA-256
-> `c0e778dd54f70b9d79e8ae8f570269b8fb398e23feb02c7c57756b7206276586`.
+> **Phase 1+2 build check (2026-11-26):** `app/build/outputs/apk/release/app-release.apk`
+> was rebuilt for the UI design-system and shell check at version 1.0.1
+> (`versionCode 2`). It is **not** the P9 binary recorded below and was **not**
+> installed on either phone. The installed P9 release is unchanged. The recorded
+> P9 SHA-256 is the release evidence; rebuild from commit `558c7c0` to reproduce
+> a P9 artifact. Phase 1+2 check: 19.55 MB, SHA-256
+> `8a929ff2aef73cdebe625ba312e5953ba80b7b962af14d508784872a7a0366f5`.
 
 ## Artifact
 

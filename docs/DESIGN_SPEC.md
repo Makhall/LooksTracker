@@ -9,8 +9,9 @@ the UI, consent copy and limits. No implementation starts until the revised
 mockups are approved.
 
 Status: the visual gate is approved. Phase 1 (Inter, theme, tokens, components
-and Compose previews) is implemented; screen behavior, permissions and forced
-alerts are not.
+and Compose previews) and Phase 2 (bottom-nav shell, appearance setting, theme
+plumbing) are implemented. Screen migration, permissions and forced alerts are
+not.
 
 ## 1. Decisions taken
 
@@ -54,6 +55,7 @@ Modes (Settings → Appearance):
   falls back to the brand palette when unavailable.
 
 Dynamic color is never forced; the brand palette is the default identity.
+Appearance is stored on-device (SharedPreferences), not synced to Firestore.
 
 ### Brand dark scheme (M3 roles)
 
@@ -189,6 +191,16 @@ Dynamic type: sp throughout; tested at 200%.
 - Map: hover only on map controls/markers; map gestures unchanged.
 
 ## 9. Screens
+
+### Shell (Phase 2, implemented)
+
+Signed-in root uses an 80 dp bottom NavigationBar: Map, Circles, Alerts,
+Settings. The Map tab embeds the live map with a circle picker and no second
+top bar. The Circles tab keeps the existing list/detail flow and hides the bar
+while a circle detail is open. History pushes full-screen. Alerts is an empty
+state until Phase 3. Settings contains account actions, the device-local
+appearance selector, the transitional ring opt-in and sign out. System back
+closes circle detail and history before leaving the shell.
 
 ### Auth
 
@@ -350,6 +362,10 @@ first circle and can be reopened from Settings; if declined or later revoked,
 the row shows “Not granted” with a Grant action that opens system DND settings
 and ringing remains best effort.
 
+Phase 2 transitional state: the existing ring opt-in switch is still shown
+until the forced-ringing behavior phase; appearance is already the final
+device-local selector.
+
 ### Dialogs
 
 Join consent (blocking; live location, history, ringing, limits), ring
@@ -379,10 +395,11 @@ ring sender announced; full-screen ring has a notification fallback.
 
 ## 12. Implementation phases
 
-1. **Design system**: Inter assets + license, Color/Type/Shape/Theme, tokens,
-   core components, previews for Auth, Map overlay, Circle card and Member
-   detail.
-2. **Shell**: bottom navigation, appearance setting, theme plumbing.
+1. **Design system** (implemented): Inter assets + license, Color/Type/Shape/
+   Theme, tokens, core components, previews for Auth, Map overlay, Circle card,
+   Member detail and the remaining screens.
+2. **Shell** (implemented): bottom navigation, appearance setting, theme
+   plumbing.
 3. **Screens**: Auth, Map, Circles/detail, Member detail, Place add/edit,
    Incoming ring, Consent & permissions, History, Settings, dialogs.
 4. **Consent behavior**: forced self-sharing, permission setup (background
@@ -399,7 +416,8 @@ change is approved by this spec.
 
 ## 13. Resolved decisions
 
-1. **Navigation shell**: Map / Circles / Alerts / Settings bottom navigation.
+1. **Navigation shell**: Map / Circles / Alerts / Settings bottom navigation;
+   Map tab embeds the live map with a circle picker; appearance is device-local.
 2. **Alerts screen**: in-app events feed included.
 3. **Map appearance**: dark-filtered OSM raster (option A).
 4. **Theme default**: follows the system with the brand palette; Dark, Light and
