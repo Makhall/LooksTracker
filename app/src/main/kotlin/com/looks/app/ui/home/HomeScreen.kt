@@ -18,9 +18,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.looks.app.auth.AuthUser
 import com.looks.app.feature.auth.rememberGoogleIdTokenLauncher
@@ -34,6 +36,8 @@ fun HomeScreen(
   error: String?,
   onSignOut: () -> Unit,
   onOpenCircles: () -> Unit,
+  ringOptIn: Boolean,
+  onRingOptInChange: (Boolean) -> Unit,
   onGoogleToken: (String) -> Unit,
   onGoogleError: (String) -> Unit,
   onResendVerification: () -> Unit,
@@ -101,6 +105,29 @@ fun HomeScreen(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Text("Circles")
+      }
+
+      Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+          modifier = Modifier.padding(16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "Allow family to ring my phone",
+              style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+              text = "Up to 20 seconds; you can stop it anytime.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = ringOptIn,
+            onCheckedChange = onRingOptInChange,
+          )
+        }
       }
 
       if (!user.isGoogleLinked) {

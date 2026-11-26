@@ -22,7 +22,8 @@ service cloud.firestore {
                d.photoUrl == null ||
                (d.photoUrl is string && d.photoUrl.size() <= 512))
         && (!d.keys().hasAny(['preferredLanguage']) ||
-               (d.preferredLanguage is string && d.preferredLanguage.size() <= 8));
+               (d.preferredLanguage is string && d.preferredLanguage.size() <= 8))
+        && (!d.keys().hasAny(['ringOptIn']) || d.ringOptIn is bool);
     }
 
     // ---- User-owned documents -------------------------------------------------
@@ -32,7 +33,7 @@ service cloud.firestore {
 
       allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly(
-             ['displayName', 'photoUrl', 'preferredLanguage', 'createdAt', 'updatedAt'])
+             ['displayName', 'photoUrl', 'preferredLanguage', 'ringOptIn', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasAny(['displayName'])
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
@@ -40,7 +41,7 @@ service cloud.firestore {
 
       allow update: if isSelf(uid)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['displayName', 'photoUrl', 'preferredLanguage', 'updatedAt'])
+             .hasOnly(['displayName', 'photoUrl', 'preferredLanguage', 'ringOptIn', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
         && validProfileFields(request.resource.data);
 

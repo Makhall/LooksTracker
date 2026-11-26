@@ -19,10 +19,12 @@ import com.looks.app.auth.AuthUser
 import com.looks.app.auth.AuthViewModel
 import com.looks.app.auth.FirebaseAuthRepository
 import com.looks.app.data.DeviceRepository
+import com.looks.app.data.UserSettingsRepository
 import com.looks.app.feature.auth.AuthScreen
 import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.home.HomeScreen
 import com.looks.app.ui.map.LiveMapScreen
+import com.looks.app.ui.settings.SettingsViewModel
 
 @Composable
 fun MainNavigation(
@@ -65,6 +67,10 @@ private fun SignedInNavigation(
 ) {
   val backStack = rememberNavBackStack(Main)
   val context = LocalContext.current
+  val settings: SettingsViewModel = viewModel {
+    SettingsViewModel(UserSettingsRepository())
+  }
+  val ringOptIn by settings.ringOptIn.collectAsStateWithLifecycle()
 
   LaunchedEffect(user.uid) {
     runCatching { DeviceRepository(context.applicationContext).register() }
@@ -86,6 +92,8 @@ private fun SignedInNavigation(
               onSignOut()
             },
             onOpenCircles = { backStack.add(Circles) },
+            ringOptIn = ringOptIn,
+            onRingOptInChange = settings::setRingOptIn,
             onGoogleToken = onGoogleToken,
             onGoogleError = onGoogleError,
             onResendVerification = onResendVerification,

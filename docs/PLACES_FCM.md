@@ -56,16 +56,19 @@ Evidence (2026-11-26):
 ```
 logcat: geofence enter Home (09:00:39)
 logcat: geofence exit Home  (09:05:58, after the 5-minute cooldown)
+logcat: geofence enter Home (09:11:05, place restored to B's position)
 RTDB events/{circle}:
   3829e1ab-... type enter, placeName Home, eventState sent
   d87376a9-... type exit,  placeName Home, eventState sent
 guards: duplicate eventId -> 200 {"duplicate":true}
         far-away enter   -> 400 {"error":"implausible_event"}
+two-phone push: phone A received "p2.phone.b arrived at Home"
 ```
 
 The exit test moved the place center from B's location to `-6.2, 106.9`;
-the local evaluator detected the two outside fixes and emitted the exit.
-FCM fan-out to a second phone is pending until phone A is reconnected.
+the local evaluator detected the two outside fixes and emitted the exit. The
+place was then restored to B's position (dwell 0) and the enter pushed to
+phone A through FCM.
 
 ## Known limitations
 
@@ -76,6 +79,6 @@ FCM fan-out to a second phone is pending until phone A is reconnected.
 - Fan-out cost is one Firestore devices read per recipient; benchmark for 10
   devices and cache tokens before release.
 - No durable rate limiting beyond event dedupe and the client cooldown.
-- Two-phone geofence push is pending; phone A was disconnected during P6.
-- Test data: the `Home` place `fc43bfc6-...` was moved to `-6.2, 106.9`
-  for the exit test; delete or recreate it before release.
+- Two-phone geofence push verified (A received the enter notification).
+- Test data: the `Home` place `fc43bfc6-...` was moved and restored to B's
+  position; it remains in the project for P7 testing.

@@ -79,6 +79,15 @@ export default {
       if (url.pathname === "/v1/events/geofence") {
         return await createGeofenceEvent(request, env, user);
       }
+      if (url.pathname === "/v1/events/sos") {
+        return await createSos(request, env, user);
+      }
+      if (url.pathname === "/v1/events/sos/ack") {
+        return await ackSos(request, env, user);
+      }
+      if (url.pathname === "/v1/commands/ring") {
+        return await ringTarget(request, env, user);
+      }
 
       match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/leave$/);
       if (match) return await leaveCircle(env, user, match[1]);
@@ -582,4 +591,200 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return earthRadius * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+// POST /v1/events/sos
+async function createSos(request, env, user) {
+  const body = await readJson(request);
+  if (!body) return fail(400, "invalid_json");
+
+  const eventId = typeof body.eventId === "string" ? body.eventId : "";
+  const circleId = typeof body.circleId === "string" ? body.circleId : "";
+  const atMs = Number(body.atMs);
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  const accuracyM = Number(body.accuracyM);
+
+  if (!EVENT_ID.test(eventId)) return fail(400, "invalid_event");
+  if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
+  if (!Number.isFinite(atMs) || Math.abs(Date.now() - atMs) > 10 * 60_000) {
+    return fail(400, "stale_event");
+  }
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return fail(400, "invalid_lat");
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) return fail(400, "invalid_lng");
+  if (!Number.isFinite(accuracyM) || accuracyM < 0 || accuracyM > 10000) {
+    return fail(400, "invalid_accuracy");
+  }
+
+  const member = await memberDoc(env, circleId, user.uid);
+  if (!member) return fail(403, "not_member");
+
+  const now = Date.now();
+  const lastSos = await rtdbGet(env, `sosCooldowns/${user.uid}`);
+  if (lastSos && now - Number(lastSos.lastAtMs || 0) < 60_000) {
+    return fail(429, "cooldown");
+  }
+
+  const existing = await rtdbGet(env, `events/${circleId}/${eventId}`);
+  if (existing) return json({ eventId, duplicate: true });
+
+  await rtdbPut(env, `sosCooldowns/${user.uid}`, { lastAtMs: now });
+  await rtdbPut(env, `events/${circleId}/${eventId}`, {
+    type: "sos",
+    actorUid: user.uid,
+    subjectUid: user.uid,
+    createdAtMs: atMs,
+    eventState: "sent",
+    expiresAtMs: now + 7 * 24 * 3600_000,
+    lat,
+    lng,
+  });
+
+  const actorName = readString(member, "displayName") || "A family member";
+  const title = `SOS from ${actorName}`;
+  let sent = 0;
+
+  try {
+    const members = await fsList(env, `circles/${circleId}/members`, 50);
+    for (const doc of members.documents || []) {
+      const memberUid = doc.name.split("/").pop();
+      if (!memberUid || memberUid === user.uid) continue;
+      const devices = await fsList(env, `users/${memberUid}/devices`, 10);
+      for (const device of devices.documents || []) {
+        if (device.fields?.notificationsOptIn?.booleanValue === false) continue;
+        const token = readString(device, "token");
+        if (!token) continue;
+        const result = await fcmSend(env, token, {
+          type: "sos",
+          eventId,
+          circleId,
+          title,
+          body: "Open Looks for details. Call them if needed.",
+        });
+        if (result.ok) sent += 1;
+      }
+    }
+  } catch (error) {
+    console.error("sos_fanout_failed", String(error));
+  }
+
+  return json({ eventId, sent }, 201);
+}
+
+// POST /v1/events/sos/ack
+async function ackSos(request, env, user) {
+  const body = await readJson(request);
+  if (!body) return fail(400, "invalid_json");
+
+  const eventId = typeof body.eventId === "string" ? body.eventId : "";
+  const circleId = typeof body.circleId === "string" ? body.circleId : "";
+  if (!EVENT_ID.test(eventId) || !CIRCLE_ID.test(circleId)) {
+    return fail(400, "invalid_request");
+  }
+
+  const member = await memberDoc(env, circleId, user.uid);
+  if (!member) return fail(403, "not_member");
+
+  const event = await rtdbGet(env, `events/${circleId}/${eventId}`);
+  if (!event || event.type !== "sos") return fail(404, "sos_not_found");
+
+  const ackerName = readString(member, "displayName") || "A family member";
+  await rtdbPut(env, `sosAcks/${circleId}/${eventId}/${user.uid}`, {
+    atMs: Date.now(),
+    name: ackerName,
+  });
+
+  let sent = 0;
+  if (event.actorUid && event.actorUid !== user.uid) {
+    try {
+      const devices = await fsList(env, `users/${event.actorUid}/devices`, 10);
+      for (const device of devices.documents || []) {
+        if (device.fields?.notificationsOptIn?.booleanValue === false) continue;
+        const token = readString(device, "token");
+        if (!token) continue;
+        const result = await fcmSend(env, token, {
+          type: "sos_ack",
+          eventId,
+          circleId,
+          title: `${ackerName} acknowledged your SOS`,
+          body: "Open Looks to see the event.",
+        });
+        if (result.ok) sent += 1;
+      }
+    } catch (error) {
+      console.error("sos_ack_fanout_failed", String(error));
+    }
+  }
+
+  return json({ ack: true, sent });
+}
+
+// POST /v1/commands/ring
+async function ringTarget(request, env, user) {
+  const body = await readJson(request);
+  if (!body) return fail(400, "invalid_json");
+
+  const circleId = typeof body.circleId === "string" ? body.circleId : "";
+  const targetUid = typeof body.targetUid === "string" ? body.targetUid : "";
+  if (!CIRCLE_ID.test(circleId) || !UID.test(targetUid)) {
+    return fail(400, "invalid_request");
+  }
+  if (targetUid === user.uid) return fail(400, "cannot_ring_self");
+
+  const caller = await memberDoc(env, circleId, user.uid);
+  if (!caller) return fail(403, "not_member");
+  const target = await memberDoc(env, circleId, targetUid);
+  if (!target) return fail(404, "target_not_member");
+
+  const targetProfile = await fsGet(env, `users/${targetUid}`);
+  if (targetProfile?.fields?.ringOptIn?.booleanValue !== true) {
+    return fail(403, "target_not_opted_in");
+  }
+
+  const now = Date.now();
+  const cooldown = await rtdbGet(env, `ringCooldowns/${targetUid}/${user.uid}`);
+  if (cooldown && now - Number(cooldown.lastAtMs || 0) < 60_000) {
+    return fail(429, "cooldown");
+  }
+
+  await rtdbPut(env, `ringCooldowns/${targetUid}/${user.uid}`, { lastAtMs: now });
+
+  const commandId = crypto.randomUUID();
+  const expiresAtMs = now + 30_000;
+  const callerName = readString(caller, "displayName") || "A family member";
+
+  await rtdbPut(env, `commands/${targetUid}/${commandId}`, {
+    type: "ring",
+    fromUid: user.uid,
+    fromName: callerName,
+    circleId,
+    createdAtMs: now,
+    expiresAtMs,
+    state: "pending",
+  });
+
+  let sent = 0;
+  try {
+    const devices = await fsList(env, `users/${targetUid}/devices`, 10);
+    for (const device of devices.documents || []) {
+      if (device.fields?.notificationsOptIn?.booleanValue === false) continue;
+      const token = readString(device, "token");
+      if (!token) continue;
+      const result = await fcmSend(env, token, {
+        type: "ring",
+        commandId,
+        circleId,
+        fromUid: user.uid,
+        fromName: callerName,
+        expiresAtMs: String(expiresAtMs),
+        title: `Ring requested by ${callerName}`,
+        body: "Tap Ring to sound this phone for up to 20 seconds.",
+      });
+      if (result.ok) sent += 1;
+    }
+  } catch (error) {
+    console.error("ring_fanout_failed", String(error));
+  }
+
+  return json({ commandId, expiresAtMs, sent }, 201);
 }

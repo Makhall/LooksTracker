@@ -57,6 +57,19 @@ data class PlaceCreated(
 )
 
 @Serializable
+data class RingResult(
+  val commandId: String,
+  val expiresAtMs: Long,
+  val sent: Int,
+)
+
+@Serializable
+data class SosResult(
+  val eventId: String,
+  val sent: Int,
+)
+
+@Serializable
 private data class NameRequest(val name: String)
 
 @Serializable
@@ -87,6 +100,22 @@ private data class GeofenceEventRequest(
   val lng: Double,
   val accuracyM: Double,
 )
+
+@Serializable
+private data class RingRequest(val circleId: String, val targetUid: String)
+
+@Serializable
+private data class SosRequest(
+  val eventId: String,
+  val circleId: String,
+  val atMs: Long,
+  val lat: Double,
+  val lng: Double,
+  val accuracyM: Double,
+)
+
+@Serializable
+private data class SosAckRequest(val circleId: String, val eventId: String)
 
 class WorkerClient(
   private val baseUrl: String = WorkerConfig.BASE_URL,
@@ -168,6 +197,41 @@ class WorkerClient(
         GeofenceEventRequest.serializer(),
         GeofenceEventRequest(eventId, circleId, placeId, type, atMs, lat, lng, accuracyM),
       ),
+    )
+  }
+
+  suspend fun ring(circleId: String, targetUid: String): RingResult =
+    json.decodeFromString(
+      RingResult.serializer(),
+      post(
+        "/v1/commands/ring",
+        json.encodeToString(RingRequest.serializer(), RingRequest(circleId, targetUid)),
+      ),
+    )
+
+  suspend fun sendSos(
+    eventId: String,
+    circleId: String,
+    atMs: Long,
+    lat: Double,
+    lng: Double,
+    accuracyM: Double,
+  ): SosResult =
+    json.decodeFromString(
+      SosResult.serializer(),
+      post(
+        "/v1/events/sos",
+        json.encodeToString(
+          SosRequest.serializer(),
+          SosRequest(eventId, circleId, atMs, lat, lng, accuracyM),
+        ),
+      ),
+    )
+
+  suspend fun ackSos(circleId: String, eventId: String) {
+    post(
+      "/v1/events/sos/ack",
+      json.encodeToString(SosAckRequest.serializer(), SosAckRequest(circleId, eventId)),
     )
   }
 

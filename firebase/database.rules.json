@@ -59,6 +59,43 @@
         ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
         ".write": false
       }
+    },
+
+    "commands": {
+      "$recipientUid": {
+        ".read": "auth != null && auth.uid === $recipientUid",
+        ".write": false,
+        "$commandId": {
+          ".validate": "newData.hasChildren(['type', 'fromUid', 'circleId', 'createdAtMs', 'expiresAtMs', 'state']) && newData.child('fromUid').isString() && newData.child('state').isString()"
+        }
+      }
+    },
+
+    "commandAcks": {
+      "$recipientUid": {
+        "$commandId": {
+          ".read": "auth != null && (auth.uid === $recipientUid || root.child('commands').child($recipientUid).child($commandId).child('fromUid').val() === auth.uid)",
+          ".write": "auth != null && auth.uid === $recipientUid",
+          ".validate": "newData.hasChildren(['fromUid', 'state', 'atMs']) && newData.child('fromUid').isString() && newData.child('state').isString() && newData.child('atMs').isNumber()"
+        }
+      }
+    },
+
+    "ringCooldowns": {
+      ".read": false,
+      ".write": false
+    },
+
+    "sosCooldowns": {
+      ".read": false,
+      ".write": false
+    },
+
+    "sosAcks": {
+      "$circleId": {
+        ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
+        ".write": false
+      }
     }
   }
 }

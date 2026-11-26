@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -274,6 +276,8 @@ fun LiveMapScreen(
 
   var centered by rememberSaveable { mutableStateOf(false) }
   var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
+  var showSosDialog by rememberSaveable { mutableStateOf(false) }
+  var ringTarget by remember { mutableStateOf<MemberLive?>(null) }
   val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
     if (styleReady && !centered && focus != null) {
@@ -367,6 +371,16 @@ fun LiveMapScreen(
           ) {
             Text("Add place at this location")
           }
+          Button(
+            onClick = { showSosDialog = true },
+            enabled = !state.busy,
+            colors = ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.error,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text("SOS")
+          }
         }
       }
 
@@ -416,7 +430,15 @@ fun LiveMapScreen(
           } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               items(state.members, key = { it.uid }) { member ->
-                MemberCard(member = member, now = state.now)
+                MemberCard(
+                  member = member,
+                  now = state.now,
+                  onRing = if (!member.isSelf) {
+                    { ringTarget = member }
+                  } else {
+                    null
+                  },
+                )
               }
             }
           }
@@ -434,10 +456,66 @@ fun LiveMapScreen(
       },
     )
   }
+
+  ringTarget?.let { target ->
+    AlertDialog(
+      onDismissRequest = { ringTarget = null },
+      title = { Text("Ring ${target.displayName}?") },
+      text = {
+        Text(
+          "Their phone rings for up to 20 seconds if they enabled ringing. " +
+            "Do Not Disturb and powered-off phones are not bypassed.",
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            ringTarget = null
+            vm.ring(target.uid)
+          },
+        ) {
+          Text("Ring")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { ringTarget = null }) { Text("Cancel") }
+      },
+    )
+  }
+
+  if (showSosDialog) {
+    AlertDialog(
+      onDismissRequest = { showSosDialog = false },
+      title = { Text("Send SOS?") },
+      text = {
+        Text(
+          "This alerts your circle. It is not a substitute for emergency services; " +
+            "call local emergency services if you are in danger.",
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showSosDialog = false
+            vm.sendSos()
+          },
+        ) {
+          Text("Send SOS", color = MaterialTheme.colorScheme.error)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showSosDialog = false }) { Text("Cancel") }
+      },
+    )
+  }
 }
 
 @Composable
-private fun MemberCard(member: MemberLive, now: Long) {
+private fun MemberCard(
+  member: MemberLive,
+  now: Long,
+  onRing: (() -> Unit)? = null,
+) {
   Card(modifier = Modifier.width(200.dp)) {
     Column(
       modifier = Modifier.padding(10.dp),
@@ -500,6 +578,10 @@ private fun MemberCard(member: MemberLive, now: Long) {
             color = MaterialTheme.colorScheme.tertiary,
           )
         }
+      }
+
+      if (onRing != null) {
+        TextButton(onClick = onRing) { Text("Ring") }
       }
     }
   }
