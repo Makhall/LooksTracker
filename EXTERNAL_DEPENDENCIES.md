@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Kotlin, coroutines | language/runtime | Apache-2.0 | |
 | Jetpack Compose, Material 3, AndroidX | UI | Apache-2.0 | |
+| Inter | UI typeface | SIL OFL 1.1 | static 400/500/600/700; license at `app/src/main/assets/licenses/Inter-OFL.txt` |
 | Firebase Android SDK (Auth, Firestore, RTDB, Messaging) | backend client | Firebase Terms of Service | Spark plan, no billing |
 | Firebase Spark | auth, DB, FCM | Firebase Terms / quotas | no Cloud Functions |
 | Cloudflare Workers | trusted API | Cloudflare Self-Serve Terms | Free plan |
