@@ -13,9 +13,9 @@ and Compose previews), Phase 2 (bottom-nav shell, appearance setting, theme
 plumbing) and Phase 3a (Auth, Circles, History, Map overlays, Settings) are
 implemented. Phase 4a source is implemented: forced auto-share on create/join,
 immediate place alerts, ring without opt-in, full-screen ring, DND/background
-permission rows, and removal of the history/stop controls. The Worker is **not
-deployed**; the dedicated Permissions onboarding, Member detail and Place edit
-remain.
+permission rows, and removal of history/stop controls. Phase 4b adds the
+dedicated Permissions onboarding and the Alerts feed. The Worker is **not
+deployed**; Member detail and Place edit remain.
 
 ## 1. Decisions taken
 
@@ -201,11 +201,12 @@ Dynamic type: sp throughout; tested at 200%.
 Signed-in root uses an 80 dp bottom NavigationBar: Map, Circles, Alerts,
 Settings. The Map tab embeds the live map with a circle picker and no second
 top bar. The Circles tab keeps the existing list/detail flow and hides the bar
-while a circle detail is open. History pushes full-screen. Alerts remains an
-empty state until the alerts feed is built. Settings contains account actions,
-the device-local appearance selector, forced-ringing status with DND access,
-background-location status and sign out. System back closes circle detail and
-history before leaving the shell.
+while a circle detail is open. History and Permissions push full-screen; the
+Permissions screen opens after the first create/join and from Settings. Alerts
+now loads the circle events feed. Settings contains account actions, the
+device-local appearance selector, forced-ringing status with DND access,
+background-location status and sign out. System back closes circle detail,
+permissions and history before leaving the shell.
 
 ### Auth
 
@@ -324,8 +325,9 @@ notification instead when full-screen intents are restricted.
 Target: post-sign-in / first-join setup with hero, consent summary, permission
 rows for Location, Background location, Notifications and Do Not Disturb access,
 progress, and Continue gated on required grants. Permissions cannot be granted
-silently. The dedicated screen is not wired yet; Settings currently exposes
-Background location and DND access rows with system-settings actions.
+silently. Implemented: the dedicated `PermissionsScreen` opens after the first
+create/join and from Settings; background location and DND open their system
+screens, and Continue requires all four grants.
 
 ### Alerts
 
@@ -344,8 +346,10 @@ Background location and DND access rows with system-settings actions.
 └────────────────────────────┘
 ```
 
-Read-only events from RTDB (member-readable); tap opens the related circle or
-map. Unread dot until viewed on device.
+Read-only events from RTDB (member-readable); the implemented feed loads all
+member circles, maps actor UIDs to member names, filters All/Places/SOS, groups
+by day and hides expired events. Ring events are not in this feed yet; tap
+actions are pending.
 
 ### History
 
@@ -400,9 +404,9 @@ ring sender announced; full-screen ring has a notification fallback.
 2. **Shell** (implemented): bottom navigation, appearance setting, theme
    plumbing.
 3. **Screens** (partially implemented: Auth, Circles, History, Map overlays,
-   Settings, Incoming ring): Auth, Map, Circles/detail, Member detail,
-   Place add/edit, Incoming ring, Consent & permissions, History, Settings,
-   dialogs.
+   Settings, Incoming ring, Consent & permissions, Alerts): Auth, Map,
+   Circles/detail, Member detail, Place add/edit, Incoming ring,
+   Consent & permissions, History, Settings, dialogs.
 4. **Consent behavior** (partially implemented in source; Worker not deployed):
    forced self-sharing, permission setup (background location, notifications,
    DND access), full-screen incoming ring, forced immediate place alerts,
