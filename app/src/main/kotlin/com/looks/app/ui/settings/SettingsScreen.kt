@@ -61,6 +61,7 @@ fun SettingsScreen(
   state: AuthUiState,
   themeMode: LooksThemeMode,
   onThemeModeChange: (LooksThemeMode) -> Unit,
+  onOpenPermissions: () -> Unit,
   onSignOut: () -> Unit,
   onGoogleToken: (String) -> Unit,
   onGoogleError: (String) -> Unit,
@@ -220,6 +221,13 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
+        Spacer(Modifier.height(8.dp))
+        LooksButton(
+          text = "Review all permissions",
+          onClick = onOpenPermissions,
+          modifier = Modifier.fillMaxWidth(),
+          variant = LooksButtonVariant.Outlined,
+        )
       }
 
       LooksSectionLabel("Ringing")

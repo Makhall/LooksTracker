@@ -62,6 +62,7 @@ fun CirclesScreen(
   onOpenHistory: (CircleSummary) -> Unit,
   showBack: Boolean = true,
   onDetailVisibilityChanged: (Boolean) -> Unit = {},
+  onJoined: () -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: CirclesViewModel = viewModel { CirclesViewModel(CirclesRepository()) },
 ) {
@@ -71,6 +72,12 @@ fun CirclesScreen(
 
   LaunchedEffect(state.selected) {
     onDetailVisibilityChanged(state.selected != null)
+  }
+  LaunchedEffect(state.permissionsPrompt) {
+    if (state.permissionsPrompt) {
+      viewModel.consumePermissionsPrompt()
+      onJoined()
+    }
   }
   BackHandler(enabled = state.selected != null) {
     viewModel.closeDetail()

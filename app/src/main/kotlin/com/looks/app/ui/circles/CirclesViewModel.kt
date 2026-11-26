@@ -30,6 +30,7 @@ data class CirclesUiState(
   val busy: Boolean = false,
   val error: String? = null,
   val message: String? = null,
+  val permissionsPrompt: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +110,7 @@ class CirclesViewModel(
         it.copy(
           selected = CircleSummary(created.circleId, created.name, created.role),
           message = "Circle created.",
+          permissionsPrompt = true,
         )
       }
     }
@@ -136,6 +138,7 @@ class CirclesViewModel(
           } else {
             "Joined ${result.circleName}."
           },
+          permissionsPrompt = !result.alreadyMember,
         )
       }
     }
@@ -151,6 +154,10 @@ class CirclesViewModel(
 
   fun dismissInvite() {
     _state.update { it.copy(invite = null) }
+  }
+
+  fun consumePermissionsPrompt() {
+    _state.update { it.copy(permissionsPrompt = false) }
   }
 
   fun leaveCircle() {

@@ -34,9 +34,11 @@ import com.looks.app.auth.AuthUser
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
 import com.looks.app.ui.alerts.AlertsScreen
+import com.looks.app.ui.alerts.AlertsViewModel
 import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.circles.CirclesViewModel
 import com.looks.app.ui.history.HistoryScreen
+import com.looks.app.ui.permissions.PermissionsScreen
 import com.looks.app.ui.settings.SettingsScreen
 import com.looks.app.ui.settings.SettingsViewModel
 import com.looks.app.ui.theme.LooksThemeMode
@@ -66,9 +68,18 @@ fun MainShell(
   val selectedTab = MainTab.valueOf(selectedTabName)
   var historyCircle by remember { mutableStateOf<CircleSummary?>(null) }
   var circleDetailVisible by remember { mutableStateOf(false) }
+  var showPermissions by remember { mutableStateOf(false) }
 
   BackHandler(enabled = historyCircle != null) {
     historyCircle = null
+  }
+
+  if (showPermissions) {
+    PermissionsScreen(
+      onBack = { showPermissions = false },
+      onDone = { showPermissions = false },
+    )
+    return
   }
 
   historyCircle?.let { circle ->
@@ -139,16 +150,20 @@ fun MainShell(
           onOpenHistory = { circle -> historyCircle = circle },
           showBack = false,
           onDetailVisibilityChanged = { circleDetailVisible = it },
+          onJoined = { showPermissions = true },
           viewModel = viewModel(key = "circles-${user.uid}") {
             CirclesViewModel(CirclesRepository())
           },
         )
-        MainTab.Alerts -> AlertsScreen()
+        MainTab.Alerts -> AlertsScreen(
+          viewModel = viewModel(key = "alerts-${user.uid}") { AlertsViewModel() },
+        )
         MainTab.Settings -> SettingsScreen(
           user = user,
           state = authState,
           themeMode = themeMode,
           onThemeModeChange = settings::setThemeMode,
+          onOpenPermissions = { showPermissions = true },
           onSignOut = {
             onClearMessages()
             onSignOut()
