@@ -33,6 +33,8 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
 import com.google.firebase.firestore.FirebaseFirestore
+import com.looks.app.data.Place
+import com.looks.app.data.WorkerClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,12 +52,16 @@ class TrackingService : Service(), LocationListener {
   private val auth by lazy { FirebaseAuth.getInstance() }
   private val firestore by lazy { FirebaseFirestore.getInstance() }
   private val cadence = CadenceController()
+  private val geofence = GeofenceEvaluator()
+  private val worker = WorkerClient()
 
   private lateinit var locationManager: LocationManager
   private lateinit var powerManager: PowerManager
 
   @Volatile private var uid: String? = null
   @Volatile private var activeCircles: Set<String> = emptySet()
+  @Volatile private var placesByCircle: Map<String, List<Place>> = emptyMap()
+  @Volatile private var lastPlacesRefresh = 0L
   @Volatile private var connected = false
   @Volatile private var boosted = false
   @Volatile private var degraded = false
@@ -151,6 +157,9 @@ class TrackingService : Service(), LocationListener {
       while (isActive) {
         delay(5_000)
         recompute()
+        if (System.currentTimeMillis() - lastPlacesRefresh > 60_000L) {
+          refreshPlaces()
+        }
       }
     }
   }
@@ -288,15 +297,21 @@ class TrackingService : Service(), LocationListener {
     if (!validFix(location)) return
 
     lastLocation = location
-    val baseMode = cadence.onFix(
-      LocationSample(
-        lat = location.latitude,
-        lng = location.longitude,
-        accuracyM = location.accuracy.toDouble(),
-        speedMps = if (location.hasSpeed()) location.speed else null,
-        capturedAtMs = location.time,
-      ),
+    val sample = LocationSample(
+      lat = location.latitude,
+      lng = location.longitude,
+      accuracyM = location.accuracy.toDouble(),
+      speedMps = if (location.hasSpeed()) location.speed else null,
+      capturedAtMs = location.time,
     )
+    val baseMode = cadence.onFix(sample)
+
+    val geofencePlaces = placesByCircle.values.flatten()
+    if (geofencePlaces.isNotEmpty()) {
+      for (transition in geofence.onFix(geofencePlaces, sample)) {
+        scope.launch { sendGeofence(transition) }
+      }
+    }
 
     if (!connected) {
       updateStatus(currentMode, "No network - updates paused")
@@ -390,7 +405,37 @@ class TrackingService : Service(), LocationListener {
     activeCircles = active
     syncViewerListeners(active)
     refreshPresence()
+    refreshPlaces()
     return true
+  }
+
+  private suspend fun refreshPlaces() {
+    val updated = mutableMapOf<String, List<Place>>()
+    for (circleId in activeCircles) {
+      try {
+        val docs = firestore.collection("circles").document(circleId)
+          .collection("places").get().await()
+        updated[circleId] = docs.documents.mapNotNull { doc ->
+          val lat = doc.getDouble("lat") ?: return@mapNotNull null
+          val lng = doc.getDouble("lng") ?: return@mapNotNull null
+          Place(
+            id = doc.id,
+            circleId = circleId,
+            name = doc.getString("name") ?: "Place",
+            lat = lat,
+            lng = lng,
+            radiusM = doc.getDouble("radiusM") ?: 200.0,
+            alertOnEnter = doc.getBoolean("alertOnEnter") ?: true,
+            alertOnExit = doc.getBoolean("alertOnExit") ?: true,
+            dwellSeconds = (doc.getLong("dwellSeconds") ?: 60L).toInt(),
+          )
+        }
+      } catch (_: Exception) {
+        placesByCircle[circleId]?.let { updated[circleId] = it }
+      }
+    }
+    placesByCircle = updated
+    lastPlacesRefresh = System.currentTimeMillis()
   }
   private fun syncViewerListeners(active: Set<String>) {
     val removed = viewerListeners.keys - active
@@ -451,6 +496,24 @@ class TrackingService : Service(), LocationListener {
       presence.setValue(
         mapOf("connected" to true, "lastSeenAtMs" to System.currentTimeMillis()),
       )
+    }
+  }
+
+  private suspend fun sendGeofence(transition: GeofenceTransition) {
+    try {
+      worker.sendGeofenceEvent(
+        eventId = transition.eventId,
+        circleId = transition.place.circleId,
+        placeId = transition.place.id,
+        type = transition.type,
+        atMs = transition.atMs,
+        lat = transition.lat,
+        lng = transition.lng,
+        accuracyM = transition.accuracyM,
+      )
+      Log.i(TAG, "geofence ${transition.type} ${transition.place.name}")
+    } catch (t: Throwable) {
+      Log.w(TAG, "geofence send failed: ${t.message}")
     }
   }
 

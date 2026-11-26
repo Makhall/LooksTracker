@@ -45,6 +45,18 @@ data class RedeemResult(
 )
 
 @Serializable
+data class PlaceCreated(
+  val placeId: String,
+  val name: String,
+  val lat: Double,
+  val lng: Double,
+  val radiusM: Double,
+  val alertOnEnter: Boolean,
+  val alertOnExit: Boolean,
+  val dwellSeconds: Int,
+)
+
+@Serializable
 private data class NameRequest(val name: String)
 
 @Serializable
@@ -52,6 +64,29 @@ private data class InviteRequest(val maxUses: Int, val expiresHours: Int)
 
 @Serializable
 private data class CodeRequest(val code: String)
+
+@Serializable
+private data class PlaceRequest(
+  val name: String,
+  val lat: Double,
+  val lng: Double,
+  val radiusM: Double,
+  val alertOnEnter: Boolean,
+  val alertOnExit: Boolean,
+  val dwellSeconds: Int,
+)
+
+@Serializable
+private data class GeofenceEventRequest(
+  val eventId: String,
+  val circleId: String,
+  val placeId: String,
+  val type: String,
+  val atMs: Long,
+  val lat: Double,
+  val lng: Double,
+  val accuracyM: Double,
+)
 
 class WorkerClient(
   private val baseUrl: String = WorkerConfig.BASE_URL,
@@ -95,6 +130,45 @@ class WorkerClient(
 
   suspend fun removeMember(circleId: String, uid: String) {
     post("/v1/circles/$circleId/members/$uid/remove", "{}")
+  }
+
+  suspend fun createPlace(
+    circleId: String,
+    name: String,
+    lat: Double,
+    lng: Double,
+    radiusM: Double,
+    alertOnEnter: Boolean = true,
+    alertOnExit: Boolean = true,
+    dwellSeconds: Int = 60,
+  ): PlaceCreated = json.decodeFromString(
+    PlaceCreated.serializer(),
+    post(
+      "/v1/circles/$circleId/places",
+      json.encodeToString(
+        PlaceRequest.serializer(),
+        PlaceRequest(name, lat, lng, radiusM, alertOnEnter, alertOnExit, dwellSeconds),
+      ),
+    ),
+  )
+
+  suspend fun sendGeofenceEvent(
+    eventId: String,
+    circleId: String,
+    placeId: String,
+    type: String,
+    atMs: Long,
+    lat: Double,
+    lng: Double,
+    accuracyM: Double,
+  ) {
+    post(
+      "/v1/events/geofence",
+      json.encodeToString(
+        GeofenceEventRequest.serializer(),
+        GeofenceEventRequest(eventId, circleId, placeId, type, atMs, lat, lng, accuracyM),
+      ),
+    )
   }
 
   private suspend fun post(path: String, body: String): String = withContext(Dispatchers.IO) {

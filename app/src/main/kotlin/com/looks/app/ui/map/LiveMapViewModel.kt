@@ -12,7 +12,10 @@ import com.google.firebase.database.ValueEventListener
 import com.looks.app.data.CircleMember
 import com.looks.app.data.CirclesRepository
 import com.looks.app.data.LiveLocation
+import com.looks.app.data.Place
+import com.looks.app.data.PlacesRepository
 import com.looks.app.data.SharePrefsRepository
+import com.looks.app.data.WorkerClient
 import com.looks.app.data.toLiveLocation
 import com.looks.app.tracking.TrackingController
 import com.looks.app.tracking.TrackingState
@@ -35,6 +38,7 @@ data class MemberLive(
 data class LiveMapUiState(
   val loading: Boolean = true,
   val members: List<MemberLive> = emptyList(),
+  val places: List<Place> = emptyList(),
   val sharing: Boolean = false,
   val busy: Boolean = false,
   val error: String? = null,
@@ -47,6 +51,8 @@ class LiveMapViewModel(
   private val appContext: Context,
   private val circlesRepository: CirclesRepository = CirclesRepository(),
   private val sharePrefsRepository: SharePrefsRepository = SharePrefsRepository(),
+  private val placesRepository: PlacesRepository = PlacesRepository(),
+  private val worker: WorkerClient = WorkerClient(),
   private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
   private val db: FirebaseDatabase = FirebaseDatabase.getInstance(),
 ) : ViewModel() {
@@ -95,6 +101,18 @@ class LiveMapViewModel(
     }
 
     viewModelScope.launch {
+      placesRepository.places(circleId)
+        .catch { error ->
+          _state.update {
+            it.copy(error = error.localizedMessage ?: "Could not load places.")
+          }
+        }
+        .collect { places ->
+          _state.update { it.copy(places = places) }
+        }
+    }
+
+    viewModelScope.launch {
       while (true) {
         delay(5_000)
         val due = retryAfter.filterValues { it <= System.currentTimeMillis() }.keys.toList()
@@ -136,6 +154,40 @@ class LiveMapViewModel(
 
   fun showError(message: String) {
     _state.update { it.copy(error = message, message = null) }
+  }
+
+  fun addPlace(name: String, radiusM: Double) {
+    val self = _state.value.members.firstOrNull { it.isSelf }?.location
+    if (self == null) {
+      showError("Waiting for your location before saving a place.")
+      return
+    }
+    if (name.isBlank()) {
+      showError("Enter a place name.")
+      return
+    }
+    if (radiusM < 50 || radiusM > 1000) {
+      showError("Radius must be between 50 and 1000 meters.")
+      return
+    }
+
+    viewModelScope.launch {
+      _state.update { it.copy(busy = true, error = null, message = null) }
+      try {
+        worker.createPlace(
+          circleId = circleId,
+          name = name.trim(),
+          lat = self.lat,
+          lng = self.lng,
+          radiusM = radiusM,
+        )
+        _state.update { it.copy(busy = false, message = "Place saved.") }
+      } catch (t: Throwable) {
+        _state.update {
+          it.copy(busy = false, error = t.localizedMessage ?: "Could not save place.")
+        }
+      }
+    }
   }
 
   fun clearMessages() {

@@ -52,6 +52,13 @@
           ".validate": "newData.hasChildren(['expiresAtMs', 'startedAtMs']) && newData.child('expiresAtMs').isNumber() && newData.child('startedAtMs').isNumber()"
         }
       }
+    },
+
+    "events": {
+      "$circleId": {
+        ".read": "auth != null && root.child('access').child($circleId).child(auth.uid).exists()",
+        ".write": false
+      }
     }
   }
 }

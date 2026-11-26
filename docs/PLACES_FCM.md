@@ -1,0 +1,73 @@
+# Places, geofences and FCM (P6)
+
+## FCM gate (passed)
+
+- Android registers `users/{uid}/devices/{androidId}` with the FCM token,
+  device label, platform, notification opt-in (rules already allow self).
+- `LooksMessagingService` handles token refresh and data messages.
+- Worker endpoint `POST /v1/notifications/test` sends a high-priority data
+  message to the caller's devices through FCM HTTP v1.
+- OAuth scope now includes `https://www.googleapis.com/auth/firebase.messaging`.
+
+Evidence (2026-11-26):
+
+```
+B devices: 1  token cF_8nykg... label 22120RN86G optIn true
+test push: 200 {"sent":1,"total":1}
+notification: "Looks test" / "Push notifications are working."
+```
+
+## Places
+
+- Worker `POST /v1/circles/{id}/places` (any member) creates or updates a place.
+- Validation: name 1-40, radius 50-1000 m, dwell 0-300 s, lat/lng bounds.
+- Firestore `circles/{id}/places/{placeId}`: name, lat, lng, radiusM,
+  alertOnEnter, alertOnExit, dwellSeconds, ownerUid, createdAt, updatedAt.
+- Members read places through the existing circle rules; clients cannot write.
+- Map UI: **Add place at this location** uses the self fix, with a name and
+  radius dialog. Places render as orange radius polygons.
+
+## Local geofence evaluator
+
+`tracking/GeofenceEvaluator.kt` (pure Kotlin, unit tested):
+
+- 25 m (or 25% of radius) hysteresis band.
+- Enter: 2 consecutive inside fixes and the dwell time satisfied.
+- Exit: 2 consecutive outside fixes.
+- Per-place 5-minute cooldown.
+- Emits a UUID event ID, capture time, coordinates and accuracy.
+
+The tracking service refreshes places every 60 s and evaluates every accepted
+fix. Geofences only run while the location service is active (sharing on).
+
+## Event pipeline
+
+`POST /v1/events/geofence`:
+
+- verifies the caller is a member;
+- verifies the place exists;
+- rejects stale events (>10 min) and implausible coordinates vs the place;
+- dedupes by `events/{circleId}/{eventId}`;
+- stores an RTDB event (member-readable, client-write denied);
+- sends FCM to every other opted-in member device, excluding the actor.
+
+Evidence (2026-11-26):
+
+```
+logcat: geofence enter Home
+RTDB events/{circle}/3829e1ab-...:
+  type enter, placeName Home, actorUid ..., eventState sent
+```
+
+FCM fan-out to a second phone is pending until phone A is reconnected.
+
+## Known limitations
+
+- No in-app alert history screen yet; alerts are system notifications + RTDB.
+- Place editing/deleting UI is not built (Worker supports update by `placeId`).
+- Places can only be created at the current location, not by dragging a pin.
+- Geofences only evaluate while the foreground tracking service is running.
+- Fan-out cost is one Firestore devices read per recipient; benchmark for 10
+  devices and cache tokens before release.
+- No durable rate limiting beyond event dedupe and the client cooldown.
+- Two-phone geofence push is pending; phone A was disconnected during P6.

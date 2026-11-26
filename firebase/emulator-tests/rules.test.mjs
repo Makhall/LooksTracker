@@ -287,3 +287,31 @@ describe('viewer sessions', () => {
     await assertFails(get(ref(outsider, `viewerSessions/${circle}/alice`)));
   });
 });
+
+describe('geofence events', () => {
+  it('lets members read events and denies client writes', async () => {
+    const circle = 'p6a';
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.database();
+      await set(ref(db, `access/${circle}/alice`), { role: 'member' });
+      await set(ref(db, `access/${circle}/bob`), { role: 'member' });
+      await set(ref(db, `events/${circle}/e1`), {
+        type: 'enter',
+        placeName: 'Home',
+        actorUid: 'alice',
+        createdAtMs: Date.now(),
+      });
+    });
+
+    const a = testEnv.authenticatedContext('alice').database();
+    const b = testEnv.authenticatedContext('bob').database();
+    const outsider = testEnv.authenticatedContext('mallory').database();
+
+    await assertSucceeds(get(ref(a, `events/${circle}/e1`)));
+    await assertSucceeds(get(ref(b, `events/${circle}/e1`)));
+    await assertFails(get(ref(outsider, `events/${circle}/e1`)));
+    await assertFails(
+      set(ref(a, `events/${circle}/e2`), { type: 'enter', placeName: 'Home' }),
+    );
+  });
+});

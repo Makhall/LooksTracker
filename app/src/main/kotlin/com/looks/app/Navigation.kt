@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
@@ -16,6 +18,7 @@ import com.looks.app.auth.AuthUiState
 import com.looks.app.auth.AuthUser
 import com.looks.app.auth.AuthViewModel
 import com.looks.app.auth.FirebaseAuthRepository
+import com.looks.app.data.DeviceRepository
 import com.looks.app.feature.auth.AuthScreen
 import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.home.HomeScreen
@@ -61,6 +64,11 @@ private fun SignedInNavigation(
   onClearMessages: () -> Unit,
 ) {
   val backStack = rememberNavBackStack(Main)
+  val context = LocalContext.current
+
+  LaunchedEffect(user.uid) {
+    runCatching { DeviceRepository(context.applicationContext).register() }
+  }
 
   NavDisplay(
     backStack = backStack,

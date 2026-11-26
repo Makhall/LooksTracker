@@ -1,16 +1,20 @@
 import { verifyFirebaseIdToken } from "./auth.js";
 import {
   bool,
+  dbl,
   docName,
+  fcmSend,
   fsCommit,
   fsGet,
   fsList,
   int,
   readBool,
+  readDouble,
   readInt,
   readString,
   readTimestamp,
   rtdbDelete,
+  rtdbGet,
   rtdbPut,
   str,
   ts,
@@ -28,6 +32,7 @@ const fail = (status, code) => json({ error: code }, status);
 const CIRCLE_ID = /^[A-Za-z0-9-]{1,64}$/;
 const UID = /^[A-Za-z0-9]{1,128}$/;
 const INVITE_CODE = /^[A-Za-z0-9_-]{20,64}$/;
+const EVENT_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export default {
   async fetch(request, env) {
@@ -61,9 +66,19 @@ export default {
       if (url.pathname === "/v1/invites/redeem") {
         return await redeemInvite(request, env, user);
       }
+      if (url.pathname === "/v1/notifications/test") {
+        return await sendTestNotification(env, user);
+      }
 
       let match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/invites$/);
       if (match) return await createInvite(request, env, user, match[1]);
+
+      match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/places$/);
+      if (match) return await upsertPlace(request, env, user, match[1]);
+
+      if (url.pathname === "/v1/events/geofence") {
+        return await createGeofenceEvent(request, env, user);
+      }
 
       match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/leave$/);
       if (match) return await leaveCircle(env, user, match[1]);
@@ -330,8 +345,7 @@ async function leaveCircle(env, user, circleId) {
 }
 
 // POST /v1/circles/{circleId}/members/{uid}/remove
-async function removeMember(env, user, circleId, targetUid) {
-  if (!CIRCLE_ID.test(circleId) || !UID.test(targetUid)) {
+async function removeMember(env, user, circleId, targetUid) {  if (!CIRCLE_ID.test(circleId) || !UID.test(targetUid)) {
     return fail(400, "invalid_request");
   }
   if (targetUid === user.uid) return fail(400, "use_leave");
@@ -353,4 +367,219 @@ async function removeMember(env, user, circleId, targetUid) {
   if (!result.ok) return fail(500, "remove_failed");
 
   return json({ removed: true });
+}
+
+// POST /v1/notifications/test
+async function sendTestNotification(env, user) {
+  const devices = await fsList(env, `users/${user.uid}/devices`, 10);
+  const tokens = (devices.documents || [])
+    .map((doc) => readString(doc, "token"))
+    .filter((token) => typeof token === "string" && token.length > 0);
+
+  if (tokens.length === 0) return fail(404, "no_devices");
+
+  let sent = 0;
+  for (const token of tokens) {
+    const result = await fcmSend(env, token, {
+      type: "test",
+      title: "Looks test",
+      body: "Push notifications are working.",
+    });
+    if (result.ok) sent += 1;
+  }
+
+  return json({ sent, total: tokens.length });
+}
+
+// POST /v1/circles/{circleId}/places
+async function upsertPlace(request, env, user, circleId) {
+  if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
+
+  const member = await memberDoc(env, circleId, user.uid);
+  if (!member) return fail(403, "not_member");
+
+  const body = await readJson(request);
+  if (!body) return fail(400, "invalid_json");
+
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  const radiusM = Number(body.radiusM);
+  const dwellSeconds = Number.isInteger(body.dwellSeconds) ? body.dwellSeconds : 60;
+  const alertOnEnter = body.alertOnEnter !== false;
+  const alertOnExit = body.alertOnExit !== false;
+
+  if (name.length < 1 || name.length > 40) return fail(400, "invalid_name");
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return fail(400, "invalid_lat");
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) return fail(400, "invalid_lng");
+  if (!Number.isFinite(radiusM) || radiusM < 50 || radiusM > 1000) {
+    return fail(400, "invalid_radius");
+  }
+  if (dwellSeconds < 0 || dwellSeconds > 300) return fail(400, "invalid_dwell");
+
+  const requestedId = typeof body.placeId === "string" ? body.placeId : null;
+  if (requestedId && !CIRCLE_ID.test(requestedId)) return fail(400, "invalid_place");
+
+  const placeId = requestedId || crypto.randomUUID();
+  const path = `circles/${circleId}/places/${placeId}`;
+  const existing = requestedId ? await fsGet(env, path) : null;
+  if (requestedId && !existing) return fail(404, "place_not_found");
+
+  const nowIso = new Date().toISOString();
+  const fields = {
+    name: str(name),
+    lat: dbl(lat),
+    lng: dbl(lng),
+    radiusM: dbl(radiusM),
+    alertOnEnter: bool(alertOnEnter),
+    alertOnExit: bool(alertOnExit),
+    dwellSeconds: int(dwellSeconds),
+    updatedAt: ts(nowIso),
+  };
+
+  const write = existing
+    ? {
+        update: { name: docName(env, path), fields },
+        updateMask: {
+          fieldPaths: [
+            "name",
+            "lat",
+            "lng",
+            "radiusM",
+            "alertOnEnter",
+            "alertOnExit",
+            "dwellSeconds",
+            "updatedAt",
+          ],
+        },
+        currentDocument: { exists: true },
+      }
+    : {
+        update: {
+          name: docName(env, path),
+          fields: { ...fields, ownerUid: str(user.uid), createdAt: ts(nowIso) },
+        },
+        currentDocument: { exists: false },
+      };
+
+  const result = await fsCommit(env, [write]);
+  if (!result.ok) return fail(500, "place_write_failed");
+
+  return json(
+    { placeId, name, lat, lng, radiusM, alertOnEnter, alertOnExit, dwellSeconds },
+    existing ? 200 : 201,
+  );
+}
+
+// POST /v1/events/geofence
+async function createGeofenceEvent(request, env, user) {
+  const body = await readJson(request);
+  if (!body) return fail(400, "invalid_json");
+
+  const eventId = typeof body.eventId === "string" ? body.eventId : "";
+  const circleId = typeof body.circleId === "string" ? body.circleId : "";
+  const placeId = typeof body.placeId === "string" ? body.placeId : "";
+  const type = body.type === "exit" ? "exit" : body.type === "enter" ? "enter" : null;
+  const atMs = Number(body.atMs);
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  const accuracyM = Number(body.accuracyM);
+
+  if (!EVENT_ID.test(eventId)) return fail(400, "invalid_event");
+  if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
+  if (!CIRCLE_ID.test(placeId)) return fail(400, "invalid_place");
+  if (!type) return fail(400, "invalid_type");
+  if (!Number.isFinite(atMs) || Math.abs(Date.now() - atMs) > 10 * 60_000) {
+    return fail(400, "stale_event");
+  }
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return fail(400, "invalid_lat");
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) return fail(400, "invalid_lng");
+  if (!Number.isFinite(accuracyM) || accuracyM < 0 || accuracyM > 10000) {
+    return fail(400, "invalid_accuracy");
+  }
+
+  const member = await memberDoc(env, circleId, user.uid);
+  if (!member) return fail(403, "not_member");
+
+  const place = await fsGet(env, `circles/${circleId}/places/${placeId}`);
+  if (!place) return fail(404, "place_not_found");
+
+  const placeLat = readDouble(place, "lat");
+  const placeLng = readDouble(place, "lng");
+  const radiusM = readDouble(place, "radiusM");
+  if (placeLat === null || placeLng === null || radiusM === null) {
+    return fail(500, "place_invalid");
+  }
+
+  const distance = distanceMeters(lat, lng, placeLat, placeLng);
+  const tolerance = Math.min(accuracyM, 100) + 40;
+  if (type === "enter" && distance > radiusM + tolerance) {
+    return fail(400, "implausible_event");
+  }
+  if (type === "exit" && distance < Math.max(0, radiusM - tolerance)) {
+    return fail(400, "implausible_event");
+  }
+
+  const existing = await rtdbGet(env, `events/${circleId}/${eventId}`);
+  if (existing) return json({ eventId, duplicate: true });
+
+  const placeName = readString(place, "name") || "a place";
+  const actorName = readString(member, "displayName") || "Someone";
+  const now = Date.now();
+
+  await rtdbPut(env, `events/${circleId}/${eventId}`, {
+    type,
+    actorUid: user.uid,
+    subjectUid: user.uid,
+    placeId,
+    placeName,
+    createdAtMs: atMs,
+    eventState: "sent",
+    expiresAtMs: now + 7 * 24 * 3600_000,
+    lat,
+    lng,
+  });
+
+  const title = `${actorName} ${type === "enter" ? "arrived at" : "left"} ${placeName}`;
+  let sent = 0;
+
+  try {
+    const members = await fsList(env, `circles/${circleId}/members`, 50);
+    for (const doc of members.documents || []) {
+      const memberUid = doc.name.split("/").pop();
+      if (!memberUid || memberUid === user.uid) continue;
+
+      const devices = await fsList(env, `users/${memberUid}/devices`, 10);
+      for (const device of devices.documents || []) {
+        if (device.fields?.notificationsOptIn?.booleanValue === false) continue;
+        const token = readString(device, "token");
+        if (!token) continue;
+        const result = await fcmSend(env, token, {
+          type: "geofence",
+          title,
+          body: title,
+          circleId,
+          placeId,
+          eventId,
+          eventType: type,
+        });
+        if (result.ok) sent += 1;
+      }
+    }
+  } catch (error) {
+    console.error("fcm_fanout_failed", String(error));
+  }
+
+  return json({ eventId, sent }, 201);
+}
+
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const earthRadius = 6371000;
+  const toRad = (degrees) => (degrees * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return earthRadius * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
 }

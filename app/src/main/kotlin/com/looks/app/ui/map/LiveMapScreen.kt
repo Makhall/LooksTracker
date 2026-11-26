@@ -24,11 +24,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +80,8 @@ private const val SOURCE_ID = "members-source"
 private const val LAYER_ID = "members-layer"
 private const val ACCURACY_SOURCE_ID = "accuracy-source"
 private const val ACCURACY_LAYER_ID = "accuracy-layer"
+private const val PLACES_SOURCE_ID = "places-source"
+private const val PLACES_LAYER_ID = "places-layer"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -194,6 +199,16 @@ fun LiveMapScreen(
       mapLibreMap.uiSettings.setAttributionEnabled(true)
       mapLibreMap.setStyle(Style.Builder().fromUri("asset://osm_style.json")) { style ->
         style.addSource(
+          GeoJsonSource(PLACES_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+        )
+        style.addLayer(
+          FillLayer(PLACES_LAYER_ID, PLACES_SOURCE_ID).withProperties(
+            PropertyFactory.fillColor("#F9A825"),
+            PropertyFactory.fillOpacity(0.10f),
+            PropertyFactory.fillOutlineColor("#F9A825"),
+          ),
+        )
+        style.addSource(
           GeoJsonSource(ACCURACY_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
         )
         style.addLayer(
@@ -247,7 +262,19 @@ fun LiveMapScreen(
       ?.setGeoJson(FeatureCollection.fromFeatures(accuracyFeatures))
   }
 
+  LaunchedEffect(state.places, styleReady) {
+    if (!styleReady) return@LaunchedEffect
+    val style = map?.style ?: return@LaunchedEffect
+    val features = state.places.map { place ->
+      Feature.fromGeometry(accuracyPolygon(place.lat, place.lng, place.radiusM))
+    }
+    style.getSourceAs<GeoJsonSource>(PLACES_SOURCE_ID)
+      ?.setGeoJson(FeatureCollection.fromFeatures(features))
+  }
+
   var centered by rememberSaveable { mutableStateOf(false) }
+  var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
+  val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
     if (styleReady && !centered && focus != null) {
       map?.animateCamera(
@@ -333,6 +360,13 @@ fun LiveMapScreen(
               color = MaterialTheme.colorScheme.primary,
             )
           }
+          OutlinedButton(
+            onClick = { showPlaceDialog = true },
+            enabled = !state.busy && selfLocation != null,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text("Add place at this location")
+          }
         }
       }
 
@@ -389,6 +423,16 @@ fun LiveMapScreen(
         }
       }
     }
+  }
+
+  if (showPlaceDialog) {
+    AddPlaceDialog(
+      onDismiss = { showPlaceDialog = false },
+      onConfirm = { name, radius ->
+        showPlaceDialog = false
+        vm.addPlace(name, radius)
+      },
+    )
   }
 }
 
@@ -466,6 +510,49 @@ private fun ageLabel(seconds: Long): String = when {
   seconds < 60 -> "Updated ${seconds}s ago"
   seconds < 3600 -> "Updated ${seconds / 60}m ago"
   else -> "Updated ${seconds / 3600}h ago"
+}
+
+@Composable
+private fun AddPlaceDialog(
+  onDismiss: () -> Unit,
+  onConfirm: (String, Double) -> Unit,
+) {
+  var name by rememberSaveable { mutableStateOf("") }
+  var radius by rememberSaveable { mutableStateOf("200") }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Add place") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it },
+          label = { Text("Name") },
+          singleLine = true,
+        )
+        OutlinedTextField(
+          value = radius,
+          onValueChange = { input -> radius = input.filter { it.isDigit() } },
+          label = { Text("Radius (meters)") },
+          singleLine = true,
+        )
+        Text(
+          text = "50-1000 m. Enter and exit alerts are enabled.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onConfirm(name, radius.toDoubleOrNull() ?: 0.0) }) {
+        Text("Save")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancel") }
+    },
+  )
 }
 
 private fun accuracyPolygon(lat: Double, lng: Double, radiusMeters: Double): Polygon {

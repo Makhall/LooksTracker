@@ -44,7 +44,7 @@ export async function getAccessToken(env) {
       JSON.stringify({
         iss: sa.client_email,
         scope:
-          "https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.database",
+          "https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/firebase.messaging",
         aud: sa.token_uri,
         iat,
         exp: iat + 3600,
@@ -115,8 +115,7 @@ export async function fsCommit(env, writes) {
   return { ok: response.ok, status: response.status, body };
 }
 
-export async function rtdbPut(env, path, value) {
-  const token = await getAccessToken(env);
+export async function rtdbPut(env, path, value) {  const token = await getAccessToken(env);
   const response = await fetch(`${env.RTDB_URL}/${path}.json`, {
     method: "PUT",
     headers: {
@@ -139,8 +138,41 @@ export async function rtdbDelete(env, path) {
   }
 }
 
+export async function rtdbGet(env, path) {
+  const token = await getAccessToken(env);
+  const response = await fetch(`${env.RTDB_URL}/${path}.json`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`rtdb_get_${response.status}`);
+  return response.json();
+}
+
+export async function fcmSend(env, token, data) {
+  const access = await getAccessToken(env);
+  const response = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${access}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          token,
+          data,
+          android: { priority: "high" },
+        },
+      }),
+    },
+  );
+  return { ok: response.ok, status: response.status };
+}
+
 export const str = (value) => ({ stringValue: value });
 export const int = (value) => ({ integerValue: String(value) });
+export const dbl = (value) => ({ doubleValue: value });
 export const bool = (value) => ({ booleanValue: value });
 export const ts = (value) => ({ timestampValue: value });
 
@@ -148,6 +180,12 @@ export const readString = (doc, field) => doc?.fields?.[field]?.stringValue ?? n
 export const readInt = (doc, field) => {
   const value = doc?.fields?.[field]?.integerValue;
   return value === undefined ? 0 : Number(value);
+};
+export const readDouble = (doc, field) => {
+  const value = doc?.fields?.[field];
+  if (value?.doubleValue !== undefined) return value.doubleValue;
+  if (value?.integerValue !== undefined) return Number(value.integerValue);
+  return null;
 };
 export const readBool = (doc, field) => doc?.fields?.[field]?.booleanValue === true;
 export const readTimestamp = (doc, field) => doc?.fields?.[field]?.timestampValue ?? null;
