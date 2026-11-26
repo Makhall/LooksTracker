@@ -1,7 +1,7 @@
 # Release checklist and zero-billing audit (P9)
 
-> **Feature build (2026-11-26):** version **1.1.0** (`versionCode 11`), 19.64 MB,
-> SHA-256 `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09`.
+> **Feature build (2026-11-26):** version **1.3.0** (`versionCode 16`), 19.66 MB,
+> SHA-256 `3c0463819b2745f5af1cfa449fb7b3a1fd2e11c697ff5302ceae3dce834cb491`.
 > Installed on both QA phones (Android 16 `6HSOUGQWFQZLXS7X`, Android 14
 > `x4xsfquwayrc6xjv`). This is not the P9 binary recorded below. The Worker is
 > deployed at version `a5965170-c1bc-4002-b6b6-04dded24d50b`.
@@ -10,12 +10,12 @@
 | Field | Value |
 |---|---|
 | Package | `com.looks.app` |
-| Version | **1.1.0** (`versionCode 11`) |
+| Version | **1.3.0** (`versionCode 16`) |
 | Min / target SDK | 29 / 36 |
 | ABI | arm64-v8a |
-| Size | 19.64 MB |
+| Size | 19.66 MB |
 | APK | `app/build/outputs/apk/release/app-release.apk` |
-| SHA-256 | `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09` |
+| SHA-256 | `3c0463819b2745f5af1cfa449fb7b3a1fd2e11c697ff5302ceae3dce834cb491` |
 | Installed | Android 16 and Android 14 |
 | Signing | release keystore `C:\keys\looks-release.jks`, alias `looks` |
 
@@ -82,14 +82,16 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   token never registered after sign-in, share prefs listener not retrying after
   an auth race, ring sender-name contrast, and 200% layout breakage in Settings,
   status/permission rows, bottom navigation and map overlays.
-- **1.1.0 feature UAT (both phones, 2026-11-26):** generated a 6-digit PIN
-  (`869 053`), confirmed the Firestore invite was `maxUses=1` with a ten-minute
-  expiry, left the circle and rejoined with the PIN (`usedCount=1`). The
-  Permissions screen showed 3 steps with one Location row, opened App settings,
-  and returned to 3/3 after granting All the time. OpenFreeMap vector maps
-  rendered in Light and Dark; the map member card has no Ring action; the
-  recenter control is the white crosshair button. Ring remains in Member
-  detail.
+- **1.3.0 feature UAT (both phones, 2026-11-26):** generated a 6-digit PIN
+  (`633 927`), confirmed the Firestore invite was `maxUses=1` with a ten-minute
+  expiry, and watched the live countdown move from `10:01` to `09:57`. The
+  Permissions screen showed four steps with one Location row; Full-screen
+  alerts showed Granted. Add Place long-press moved the pin and refreshed the
+  address; the QA Six chip captured the member location. Recenter rendered
+  white in Light and dark-surface in Dark. Member detail expanded inline with
+  the diagonal-arrow control. The wide map attribution text was hidden and the
+  MapLibre ⓘ remained. A locked Android 16 phone woke to the full-screen
+  incoming ring after the permission gate.
 
 ## Post-release reset (2026-11-26)
 
@@ -122,10 +124,14 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - OpenFreeMap is a free public service with no SLA; base tiles require network.
 - Six-digit PIN rate limiting is per Firebase account; a global/IP limit is not
   implemented.
-- Full-screen intent behavior still needs Android 14 OEM review.
+- Full-screen intent behavior still needs Android 14 OEM review. The user can
+  revoke the Full-screen alerts permission; some OEMs may still downgrade.
 - Alerts rows are read-only; tap actions remain pending.
 - The ring path was verified with a test FCM payload, not a second signed-in
-  phone on 1.1.0.
+  phone on 1.3.0.
+- The Add Place member picker captures a snapshot, not a live-following pin.
+- Map attribution is retained through MapLibre's ⓘ control; the wide text label
+  is intentionally hidden.
 
 ## Rollback
 

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.looks.app.auth.AuthUiState
 import com.looks.app.auth.AuthUser
 import com.looks.app.feature.auth.rememberGoogleIdTokenLauncher
+import com.looks.app.ui.permissions.FullScreenAccess
 import com.looks.app.ui.designsystem.LooksAvatar
 import com.looks.app.ui.designsystem.LooksButton
 import com.looks.app.ui.designsystem.LooksButtonVariant
@@ -77,6 +78,9 @@ fun SettingsScreen(
   var dndGranted by remember {
     mutableStateOf(notificationManager.isNotificationPolicyAccessGranted)
   }
+  var fullScreenGranted by remember {
+    mutableStateOf(FullScreenAccess.isGranted(context, notificationManager))
+  }
   var locationGranted by remember {
     mutableStateOf(
       ContextCompat.checkSelfPermission(
@@ -99,6 +103,7 @@ fun SettingsScreen(
   }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
     dndGranted = notificationManager.isNotificationPolicyAccessGranted
+    fullScreenGranted = FullScreenAccess.isGranted(context, notificationManager)
     locationGranted = ContextCompat.checkSelfPermission(
       context,
       Manifest.permission.ACCESS_FINE_LOCATION,
@@ -289,6 +294,25 @@ fun SettingsScreen(
           LooksStatusPill(
             text = if (dndGranted) "DND access on" else "DND access needed",
             tone = if (dndGranted) LooksStatusTone.Positive else LooksStatusTone.Warning,
+          )
+        }
+        Spacer(Modifier.height(4.dp))
+        LooksStatusRow(
+          title = "Full-screen alerts",
+          subtitle = "Wakes the lock screen for incoming rings.",
+        ) {
+          LooksStatusPill(
+            text = if (fullScreenGranted) "Allowed" else "Action needed",
+            tone = if (fullScreenGranted) LooksStatusTone.Positive else LooksStatusTone.Warning,
+          )
+        }
+        if (!fullScreenGranted) {
+          Spacer(Modifier.height(8.dp))
+          LooksButton(
+            text = "Allow full-screen alerts",
+            onClick = { FullScreenAccess.openSettings(context) },
+            modifier = Modifier.fillMaxWidth(),
+            variant = LooksButtonVariant.Outlined,
           )
         }
         if (!dndGranted) {

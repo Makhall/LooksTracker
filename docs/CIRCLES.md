@@ -88,8 +88,9 @@ service account has the right IAM roles.
 
 | Step | Result |
 |---|---|
-| Owner creates a PIN | `869 053`, expiry ten minutes, single use |
-| Member leaves and rejoins with PIN | success; 3/3 permission steps show Granted |
+| Owner creates a PIN | `633 927`, expiry ten minutes, single use |
+| Countdown | live `10:01`, then `09:57` three seconds later |
+| Member leaves and rejoins with PIN | success; 4/4 permission steps show Granted |
 | Invite document | `maxUses=1`, `usedCount=1`, expiry exactly ten minutes after creation |
 | Map member card | Ring button removed; Ring remains in Member detail |
 | OpenFreeMap | Light vector style in Light, Dark vector style in Dark |

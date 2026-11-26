@@ -41,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.looks.app.data.CircleMember
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
@@ -70,8 +72,6 @@ import com.looks.app.ui.designsystem.LooksStatusPill
 import com.looks.app.ui.designsystem.LooksTextField
 import com.looks.app.ui.theme.LocalLooksExtendedColors
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -326,6 +326,18 @@ private fun CircleDetail(
     }
 
     if (invite != null) {
+      var nowMs by remember(invite.code) { mutableStateOf(System.currentTimeMillis()) }
+      val expiresAtMs = remember(invite.expiresAt) {
+        runCatching { Instant.parse(invite.expiresAt).toEpochMilli() }.getOrNull()
+      }
+      val remainingMs = (expiresAtMs ?: 0L) - nowMs
+      val expired = expiresAtMs == null || remainingMs <= 0
+      LaunchedEffect(invite.code) {
+        while (true) {
+          delay(1_000)
+          nowMs = System.currentTimeMillis()
+        }
+      }
       LooksCard(modifier = Modifier.fillMaxWidth()) {
         LooksSectionLabel("Invite PIN")
         Spacer(Modifier.height(4.dp))
@@ -338,9 +350,17 @@ private fun CircleDetail(
         )
         Spacer(Modifier.height(2.dp))
         Text(
-          text = "Expires ${formatExpiry(invite.expiresAt)} · single use",
+          text = if (expired) {
+            "Expired · create a new PIN"
+          } else {
+            "Expires in ${formatCountdown(remainingMs)} · single use"
+          },
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          color = if (expired) {
+            MaterialTheme.colorScheme.error
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,6 +369,7 @@ private fun CircleDetail(
             onClick = { clipboard.setText(AnnotatedString(invite.code)) },
             modifier = Modifier.weight(1f),
             variant = LooksButtonVariant.Outlined,
+            enabled = !expired,
           )
           LooksButton(
             text = "Done",
@@ -624,8 +645,7 @@ private fun TextInputDialog(
   )
 }
 
-private fun formatExpiry(iso: String): String = runCatching {
-  Instant.parse(iso)
-    .atZone(ZoneId.systemDefault())
-    .format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm"))
-}.getOrDefault(iso)
+private fun formatCountdown(remainingMs: Long): String {
+  val totalSeconds = ((remainingMs + 999) / 1_000).coerceAtLeast(0)
+  return "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+}

@@ -56,7 +56,7 @@ item.
 - Member cards show freshness, accuracy, battery, charging and motion. The map
   card has no Ring action; Ring is in Member detail.
 - "Not sharing a location" is shown when a member has no readable live node.
-- Visible "© OpenFreeMap · © OpenStreetMap" label plus MapLibre attribution.
+- Wide attribution text is hidden; MapLibre's ⓘ control keeps OpenFreeMap/OpenStreetMap credits.
 - A denied read (member not sharing) retries every 20 s so a member who starts
   sharing appears without reopening the screen.
 

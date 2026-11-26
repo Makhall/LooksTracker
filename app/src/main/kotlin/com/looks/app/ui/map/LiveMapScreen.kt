@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -440,14 +439,26 @@ fun LiveMapScreen(
           .padding(end = 16.dp, bottom = bottomOverlayHeight + 76.dp)
           .size(48.dp),
         shape = CircleShape,
-        color = Color.White,
-        contentColor = Color(0xFF1A73E8),
+        color = if (darkMap) {
+          MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+          Color.White
+        },
+        contentColor = if (darkMap) {
+          MaterialTheme.colorScheme.primary
+        } else {
+          Color(0xFF1A73E8)
+        },
         shadowElevation = 8.dp,
       ) {
         Box(contentAlignment = Alignment.Center) {
           RecenterIcon(
             modifier = Modifier.size(24.dp),
-            tint = Color(0xFF1A73E8),
+            tint = if (darkMap) {
+              MaterialTheme.colorScheme.primary
+            } else {
+              Color(0xFF1A73E8)
+            },
           )
         }
       }
@@ -468,20 +479,6 @@ fun LiveMapScreen(
           style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         )
       }
-
-      Text(
-        text = if (largeText) "© OpenFreeMap · © OSM" else "© OpenFreeMap · © OpenStreetMap contributors",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-          .align(Alignment.BottomStart)
-          .padding(start = 12.dp, bottom = bottomOverlayHeight + 12.dp)
-          .background(
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
-            shape = MaterialTheme.shapes.small,
-          )
-          .padding(horizontal = 6.dp, vertical = 3.dp),
-      )
 
       Surface(
         modifier = Modifier

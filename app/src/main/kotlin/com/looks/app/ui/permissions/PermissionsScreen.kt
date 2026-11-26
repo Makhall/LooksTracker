@@ -1,4 +1,4 @@
-package com.looks.app.ui.permissions
+﻿package com.looks.app.ui.permissions
 
 import android.Manifest
 import android.app.NotificationManager
@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +96,9 @@ fun PermissionsScreen(
   var dndGranted by remember {
     mutableStateOf(notificationManager.isNotificationPolicyAccessGranted)
   }
+  var fullScreenGranted by remember {
+    mutableStateOf(FullScreenAccess.isGranted(context, notificationManager))
+  }
 
   val notificationLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -107,6 +111,7 @@ fun PermissionsScreen(
     backgroundGranted = hasBackgroundLocation()
     notificationsGranted = hasNotifications()
     dndGranted = notificationManager.isNotificationPolicyAccessGranted
+    fullScreenGranted = FullScreenAccess.isGranted(context, notificationManager)
   }
 
   BackHandler { onBack() }
@@ -114,6 +119,7 @@ fun PermissionsScreen(
   val complete = listOf(
     locationGranted && backgroundGranted,
     notificationsGranted,
+    fullScreenGranted,
     dndGranted,
   ).count { it }
   val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -137,7 +143,7 @@ fun PermissionsScreen(
         actions = {
           if (!largeText) {
             Text(
-              "$complete of 3",
+              "$complete of 4",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(end = 16.dp),
@@ -157,7 +163,7 @@ fun PermissionsScreen(
     ) {
       if (largeText) {
         Text(
-          "$complete of 3 granted",
+          "$complete of 4 granted",
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -226,6 +232,13 @@ fun PermissionsScreen(
           },
         )
         LooksPermissionRow(
+          icon = Icons.Filled.Warning,
+          title = "Full-screen alerts",
+          subtitle = "Wake the lock screen for incoming rings",
+          state = if (fullScreenGranted) LooksPermissionState.Granted else LooksPermissionState.Required,
+          onAllow = { FullScreenAccess.openSettings(context) },
+        )
+        LooksPermissionRow(
           icon = Icons.Filled.Lock,
           title = "Do Not Disturb access",
           subtitle = "Lets ringing use the alarm stream",
@@ -248,11 +261,11 @@ fun PermissionsScreen(
         text = "Continue",
         onClick = onDone,
         modifier = Modifier.fillMaxWidth(),
-        enabled = complete == 3,
+        enabled = complete == 4,
       )
-      if (complete < 3) {
+      if (complete < 4) {
         Text(
-          "Complete all three steps to continue.",
+          "Complete all four steps to continue.",
           modifier = Modifier.fillMaxWidth(),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.outline,
@@ -261,3 +274,4 @@ fun PermissionsScreen(
     }
   }
 }
+

@@ -20,8 +20,11 @@ places, member rows opening Member detail, and the History address timeline.
 The Worker is deployed to
 `https://looks-worker.siddiqmakhalli17.workers.dev`. The 200% font-scale pass
 fixed responsive Settings, status rows, permission rows, navigation labels,
-and map overlays. Remaining external gates: Play background-location
-declaration and Android 14 full-screen-intent review.
+and map overlays. Version 1.3 adds the full-screen ring permission gate, an
+interactive Add Place map with member-location snapshots, a live PIN countdown,
+a theme-aware recenter control, inline Member map expansion, and ⓘ-only
+attribution. Remaining external gates: Play background-location declaration
+and Android 14 full-screen-intent review.
 
 ## 1. Decisions taken
 
@@ -264,7 +267,8 @@ white Google-Maps-style circle with a blue crosshair.
 
 The basemap is OpenFreeMap's free vector service: Liberty in light mode and
 Dark in dark mode, following the app theme. No API key or billing account is
-used. Attribution is shown on the map and in History.
+used. The wide attribution text is hidden; MapLibre's ⓘ attribution control
+retains the required credits.
 
 ### Circles
 
@@ -280,18 +284,20 @@ Back bar “Circle”; hero with circle name, owner/member role and member/place
 invite counts; Live map and History actions; member list with role, live age and
 chevron to Member detail; collapsible places list (default expanded) with count
 and chevron, radius and address, Add opens Place add/edit; invite PIN card with
-Copy, ten-minute expiry and single use; owner-only Leave circle with the
-remove-members-first rule. No bottom
-navigation on this pushed screen.
+Copy, a live mm:ss countdown, Expired state and single use; owner-only Leave
+circle with the remove-members-first rule. No bottom navigation on this pushed
+screen.
 
 ### Place add/edit
 
-Full-screen form with a dark map preview, center pin and radius circle; address
-from the device Geocoder plus coordinates; name field; radius slider (50 m–1 km);
-arrive/leave alerts always on and sent immediately; no dwell or alert toggles;
-Save. Add opens from the live map at the current location; edit opens from the
-Circle detail places list. The Worker upsert and delete endpoints are wired;
-delete is available in edit mode. Alerts are forced, not reversible.
+Full-screen form with an interactive vector map fixed above the form, center pin
+and radius circle; long-press the map to move the pin; address from the device
+Geocoder plus coordinates; a member picker captures a currently-sharing member's
+location once; name field; radius slider (50 m–1 km); arrive/leave alerts always
+on and sent immediately; no dwell or alert toggles; Save. Add opens from the live
+map at the current location; edit opens from the Circle detail places list. The
+Worker upsert and delete endpoints are wired; delete is available in edit mode.
+Alerts are forced, not reversible.
 
 ### Member detail
 
@@ -319,7 +325,8 @@ delete is available in edit mode. Alerts are forced, not reversible.
 ```
 
 Implemented from the map member carousel and Circle detail member rows: avatar,
-name, role and live age; map preview with accuracy circle; Geocoder address and
+name, role and live age; map preview with accuracy circle and a diagonal
+double-arrow button that expands the inline preview; Geocoder address and
 coordinates; `Open in Maps` uses a `geo:` intent; 2×2 status grid
 (battery/charging, accuracy, motion, updated); last alert and collapsible
 recent activity read from RTDB events; Ring phone and History actions;
@@ -330,18 +337,23 @@ member’s live node directly, so a Circle-detail row does not need map data.
 Incoming ring is implemented as `RingActivity` with a full-screen intent:
 “Incoming ring”, family context, avatar, sender name, “is ringing your phone”,
 chips for Up to 20 s / Alarm stream / DND access, primary Stop ring, secondary
-Open map. No call UI. Stops automatically after 20 s. Android may show a
-notification instead when full-screen intents are restricted.
+Open map. No call UI. Stops automatically after 20 s. On Android 14+ the
+Permissions screen and Settings gate setup on the system Full-screen alerts
+permission; with it granted, the activity wakes and shows over the lock screen.
+Android may still downgrade to a notification when the permission is revoked or
+OEM policy blocks it.
 
 ### Consent & permissions
 
 Target: post-sign-in / first-join setup with hero, consent summary, permission
-steps for Location, Notifications and Do Not Disturb access, progress, and
-Continue gated on required grants. Permissions cannot be granted silently.
-Implemented: the dedicated `PermissionsScreen` opens after the first create/join
-and from Settings. One Location row opens App settings with the instruction
-Permissions → Location → Allow all the time; it only shows Granted when both
-foreground and background are present. Continue requires all three steps.
+steps for Location, Notifications, Full-screen alerts and Do Not Disturb access,
+progress, and Continue gated on required grants. Permissions cannot be granted
+silently. Implemented: the dedicated `PermissionsScreen` opens after the first
+create/join and from Settings. One Location row opens App settings with the
+instruction Permissions → Location → Allow all the time; it only shows Granted
+when both foreground and background are present. Full-screen alerts uses the
+Android 14+ app permission and is always granted on older versions. Continue
+requires all four steps.
 
 ### Alerts
 
@@ -396,8 +408,7 @@ history; show history) is removed.
 
 Implemented with **OpenFreeMap** public vector styles: Liberty in light mode
 and Dark in dark mode, following the app theme. No API key, registration,
-billing account or paid tiles. Attribution is shown on the live map and in
-History. If the public service is unavailable, the map chrome, member and place
+billing account or paid tiles. MapLibre's ⓘ control keeps the required attribution; the wide text label is hidden. If the public service is unavailable, the map chrome, member and place
 overlays remain, but base tiles need network access.
 
 Overlays: members cyan/green, accuracy primary 12%, places amber 10%, SOS error.

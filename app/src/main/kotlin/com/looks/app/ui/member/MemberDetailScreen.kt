@@ -6,6 +6,7 @@ import android.location.Geocoder
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -59,6 +60,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -119,6 +122,7 @@ fun MemberDetailScreen(
   val events = detail.events
   val location = member.location
   var activityExpanded by rememberSaveable(memberUid) { mutableStateOf(true) }
+  var mapExpanded by rememberSaveable(memberUid) { mutableStateOf(false) }
   var address by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
@@ -223,6 +227,8 @@ fun MemberDetailScreen(
         SurfaceWithMap(
           member = member,
           address = address,
+          expanded = mapExpanded,
+          onToggleExpand = { mapExpanded = !mapExpanded },
           onOpenMaps = {
             val label = Uri.encode(member.displayName)
             val uri = Uri.parse("geo:${location.lat},${location.lng}?q=${location.lat},${location.lng}($label)")
@@ -417,15 +423,21 @@ fun MemberDetailScreen(
 private fun SurfaceWithMap(
   member: MemberLive,
   address: String?,
+  expanded: Boolean,
+  onToggleExpand: () -> Unit,
   onOpenMaps: () -> Unit,
 ) {
   val location = member.location ?: return
   val accuracy = (60f + location.accuracyM.toFloat().coerceAtMost(150f) * 0.4f).dp
+  val mapHeight by animateDpAsState(
+    targetValue = if (expanded) 300.dp else 140.dp,
+    label = "member-map-height",
+  )
   LooksCard(modifier = Modifier.fillMaxWidth()) {
     Box(
       Modifier
         .fillMaxWidth()
-        .height(140.dp)
+        .height(mapHeight)
         .clip(LooksTokens.CardShape)
         .background(Color(0xFF101720)),
       contentAlignment = Alignment.Center,
@@ -459,6 +471,26 @@ private fun SurfaceWithMap(
         initials = member.displayName.take(1).uppercase(),
         size = 30.dp,
       )
+      Box(
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .padding(8.dp)
+          .size(48.dp)
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+          .clickable(onClick = onToggleExpand)
+          .semantics {
+            contentDescription = if (expanded) "Collapse map" else "Expand map"
+          },
+        contentAlignment = Alignment.Center,
+      ) {
+        ExpandMapIcon(
+          modifier = Modifier
+            .size(20.dp)
+            .rotate(if (expanded) 180f else 0f),
+          tint = MaterialTheme.colorScheme.onSurface,
+        )
+      }
     }
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.Top) {
@@ -484,6 +516,24 @@ private fun SurfaceWithMap(
       onClick = onOpenMaps,
       modifier = Modifier.align(Alignment.End),
     ) { Text("Open in Maps") }
+  }
+}
+
+@Composable
+private fun ExpandMapIcon(
+  modifier: Modifier = Modifier,
+  tint: Color,
+) {
+  Canvas(modifier) {
+    val stroke = 2.dp.toPx()
+    val head = size.minDimension * 0.24f
+    val start = Offset(size.width * 0.15f, size.height * 0.85f)
+    val end = Offset(size.width * 0.85f, size.height * 0.15f)
+    drawLine(tint, start, end, stroke)
+    drawLine(tint, end, Offset(end.x - head, end.y), stroke)
+    drawLine(tint, end, Offset(end.x, end.y + head), stroke)
+    drawLine(tint, start, Offset(start.x + head, start.y), stroke)
+    drawLine(tint, start, Offset(start.x, start.y - head), stroke)
   }
 }
 

@@ -41,8 +41,8 @@ Strangers, non-members and former members are denied by security rules.
 
 ## Third parties
 
-- Google Firebase (Auth, Firestore, RTDB, FCM) â€” Spark plan, no billing.
-- Cloudflare Workers Free â€” event relay and FCM sender.
+- Google Firebase (Auth, Firestore, RTDB, FCM) — Spark plan, no billing.
+- Cloudflare Workers Free — event relay and FCM sender.
 - OpenFreeMap vector tiles (OpenMapTiles/OpenStreetMap data) - map display; standard tile and font requests include device IP.
 
 No ads, analytics SDKs, data selling, or public discovery.

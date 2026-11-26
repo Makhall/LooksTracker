@@ -213,8 +213,8 @@ fun HistoryScreen(
       }
 
       Text(
-        text = "© OpenFreeMap · © OpenStreetMap contributors · Straight-line GPS " +
-          "trace, not road distance. Gaps over 5 minutes are not connected.",
+        text = "Straight-line GPS trace, not road distance. Gaps over 5 minutes " +
+          "are not connected.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
       )

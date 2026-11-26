@@ -1,4 +1,4 @@
-# Places, geofences and FCM (P6)
+﻿# Places, geofences and FCM (P6)
 
 ## FCM gate (passed)
 
@@ -24,8 +24,10 @@ notification: "Looks test" / "Push notifications are working."
 - Firestore `circles/{id}/places/{placeId}`: name, lat, lng, radiusM,
   alertOnEnter, alertOnExit, dwellSeconds, ownerUid, createdAt, updatedAt.
 - Members read places through the existing circle rules; clients cannot write.
-- Map UI: **Add place at this location** uses the self fix, with a name and
-  radius dialog. Places render as orange radius polygons.
+- Map UI: **Add place** opens an interactive vector map. The center pin and
+  radius polygon can be moved by long-pressing the map, or set from a member's
+  current location. The form has a name, radius slider and forced alerts. Places
+  render as orange radius polygons.
 
 ## Local geofence evaluator
 
@@ -73,8 +75,9 @@ phone A through FCM.
 ## Known limitations
 
 - No in-app alert history screen yet; alerts are system notifications + RTDB.
-- Place editing/deleting UI is not built (Worker supports update by `placeId`).
-- Places can only be created at the current location, not by dragging a pin.
+- Place editing/deleting is built; edit opens from the Circle detail places list.
+- Long-press placement is implemented; a member selection captures the member's
+  location at that moment and does not follow them live.
 - Geofences only evaluate while the foreground tracking service is running.
 - Fan-out cost is one Firestore devices read per recipient; benchmark for 10
   devices and cache tokens before release.
@@ -82,3 +85,4 @@ phone A through FCM.
 - Two-phone geofence push verified (A received the enter notification).
 - Test data: the `Home` place `fc43bfc6-...` was moved and restored to B's
   position; it remains in the project for P7 testing.
+

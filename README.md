@@ -16,7 +16,7 @@ Cloudflare Worker (Free) — trusted API
   |-- verifies Firebase ID tokens
   |-- circles/invites/membership + RTDB access mirror
   |-- geofence/SOS/ring events, FCM HTTP v1
-OpenStreetMap raster tiles via MapLibre
+OpenFreeMap vector tiles (Liberty/Dark) via MapLibre
 ```
 
 ## Repository layout
@@ -70,18 +70,18 @@ wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
 
 ## Release
 
-- Feature build **1.1.0** (`versionCode 11`), arm64-v8a, minSdk 29, targetSdk 36.
+- Feature build **1.3.0** (`versionCode 16`), arm64-v8a, minSdk 29, targetSdk 36.
 - APK SHA-256:
-  `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09`
-- Size: 19.64 MB (R8 + arm64 only).
-- P9 remains the last published release; 1.1.0 is the current QA build on both
+  `3c0463819b2745f5af1cfa449fb7b3a1fd2e11c697ff5302ceae3dce834cb491`
+- Size: 19.66 MB (R8 + arm64 only).
+- P9 remains the last published release; 1.3.0 is the current QA build on both
   phones.
 
 ## First run
 
 1. Sign in with a real Google or email account on each phone.
 2. Create a circle on one phone and share its six-digit, single-use PIN.
-3. Grant location (Allow all the time), notifications and DND access.
+3. Grant location (Allow all the time), notifications, full-screen alerts and DND access.
 4. Joining starts live location, history and ringing automatically. Leave the
    circle to stop sharing; there is no per-circle toggle.
 

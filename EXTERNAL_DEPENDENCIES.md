@@ -13,11 +13,11 @@
 | OkHttp | HTTPS client | Apache-2.0 | |
 | kotlinx.serialization | JSON | Apache-2.0 | |
 | Google Play services / Credential Manager | Google sign-in | Google APIs Terms | |
-| Coil? | not used | â€” | |
+| Coil? | not used | — | |
 
 ## Attribution
 
-- "© OpenFreeMap · © OpenStreetMap" is shown on the live map and history screen.
+- MapLibre's info attribution control keeps OpenFreeMap/OpenStreetMap credits; the wide text is hidden.
 - MapLibre attribution/logo is retained by the SDK.
 
 ## Policy notes
