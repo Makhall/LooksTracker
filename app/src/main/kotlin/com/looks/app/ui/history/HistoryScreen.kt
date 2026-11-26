@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -63,7 +64,10 @@ fun HistoryScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val vm: HistoryViewModel = viewModel(key = "history-$circleId") {
+  val uid = FirebaseAuth.getInstance().currentUser?.uid
+  val vm: HistoryViewModel = viewModel(
+    key = "history-$circleId-${uid ?: "anonymous"}",
+  ) {
     HistoryViewModel(circleId)
   }
   val state by vm.uiState.collectAsStateWithLifecycle()

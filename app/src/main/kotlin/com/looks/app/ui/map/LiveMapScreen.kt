@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -96,17 +97,21 @@ fun LiveMapScreen(
   circleName: String,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
+  showTopBar: Boolean = true,
+  showBack: Boolean = true,
 ) {
   val context = LocalContext.current
   val appContext = context.applicationContext
-  val vm: LiveMapViewModel = viewModel(key = "live-map-$circleId") {
+  val viewerUid = FirebaseAuth.getInstance().currentUser?.uid
+  val vm: LiveMapViewModel = viewModel(
+    key = "live-map-$circleId-${viewerUid ?: "anonymous"}",
+  ) {
     LiveMapViewModel(circleId, appContext)
   }
   val state by vm.uiState.collectAsStateWithLifecycle()
   val tracking by TrackingState.status.collectAsStateWithLifecycle()
 
   val scope = rememberCoroutineScope()
-  val viewerUid = FirebaseAuth.getInstance().currentUser?.uid
   val viewerSession = remember(circleId, viewerUid) {
     viewerUid?.let {
       FirebaseDatabase.getInstance().getReference("viewerSessions/$circleId/$it")
@@ -295,13 +300,18 @@ fun LiveMapScreen(
 
   Scaffold(
     modifier = modifier,
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     topBar = {
-      TopAppBar(
-        title = { Text(circleName) },
-        navigationIcon = {
-          TextButton(onClick = onBack) { Text("Back") }
-        },
-      )
+      if (showTopBar) {
+        TopAppBar(
+          title = { Text(circleName) },
+          navigationIcon = {
+            if (showBack) {
+              TextButton(onClick = onBack) { Text("Back") }
+            }
+          },
+        )
+      }
     },
   ) { innerPadding ->
     Box(

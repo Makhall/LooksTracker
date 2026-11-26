@@ -65,6 +65,9 @@ import com.looks.app.ui.theme.LocalLooksExtendedColors
 import com.looks.app.ui.theme.LooksTheme
 import com.looks.app.ui.theme.LooksThemeMode
 import com.looks.app.ui.theme.LooksTokens
+import com.looks.app.auth.AuthUiState
+import com.looks.app.auth.AuthUser
+import com.looks.app.ui.settings.SettingsScreen
 
 @Preview(name = "Auth · dark", group = "Looks screens", widthDp = 360, heightDp = 800, showBackground = true)
 @Composable
@@ -605,8 +608,7 @@ private fun PermissionsPreview() {
 
 @Preview(name = "Circle detail · light", group = "Looks screens", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-private fun CircleDetailPreview() {
-  LooksTheme(LooksThemeMode.Light) {
+private fun CircleDetailPreview() {  LooksTheme(LooksThemeMode.Light) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Column(
         Modifier
@@ -693,6 +695,32 @@ private fun CircleDetailPreview() {
         }
       }
     }
+  }
+}
+
+@Preview(name = "Settings · light", group = "Looks screens", widthDp = 360, heightDp = 900, showBackground = true)
+@Composable
+private fun SettingsPreview() {
+  val user = AuthUser(
+    uid = "preview",
+    email = "ayu.pratama@example.com",
+    displayName = "Ayu Pratama",
+    isEmailVerified = true,
+    providerIds = setOf("password", "google.com"),
+  )
+  LooksTheme(LooksThemeMode.Light) {
+    SettingsScreen(
+      user = user,
+      state = AuthUiState(user = user, loading = false),
+      themeMode = LooksThemeMode.System,
+      ringOptIn = true,
+      onThemeModeChange = {},
+      onRingOptInChange = {},
+      onSignOut = {},
+      onGoogleToken = {},
+      onGoogleError = {},
+      onResendVerification = {},
+    )
   }
 }
 

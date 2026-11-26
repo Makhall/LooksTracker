@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.data.CircleMember
@@ -53,6 +56,8 @@ fun CirclesScreen(
   onBack: () -> Unit,
   onOpenMap: (CircleSummary) -> Unit,
   onOpenHistory: (CircleSummary) -> Unit,
+  showBack: Boolean = true,
+  onDetailVisibilityChanged: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: CirclesViewModel = viewModel { CirclesViewModel(CirclesRepository()) },
 ) {
@@ -60,18 +65,28 @@ fun CirclesScreen(
   var showCreate by rememberSaveable { mutableStateOf(false) }
   var showJoin by rememberSaveable { mutableStateOf(false) }
 
+  LaunchedEffect(state.selected) {
+    onDetailVisibilityChanged(state.selected != null)
+  }
+  BackHandler(enabled = state.selected != null) {
+    viewModel.closeDetail()
+  }
+
   Scaffold(
     modifier = modifier,
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     topBar = {
       TopAppBar(
         title = { Text(state.selected?.name ?: "Circles") },
         navigationIcon = {
-          TextButton(
-            onClick = {
-              if (state.selected != null) viewModel.closeDetail() else onBack()
-            },
-          ) {
-            Text("Back")
+          if (state.selected != null || showBack) {
+            TextButton(
+              onClick = {
+                if (state.selected != null) viewModel.closeDetail() else onBack()
+              },
+            ) {
+              Text("Back")
+            }
           }
         },
       )
