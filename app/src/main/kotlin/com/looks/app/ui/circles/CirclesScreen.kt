@@ -1,6 +1,6 @@
 package com.looks.app.ui.circles
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,12 +38,18 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.data.CircleMember
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
+import com.looks.app.ui.designsystem.LooksAvatar
+import com.looks.app.ui.designsystem.LooksButton
+import com.looks.app.ui.designsystem.LooksButtonVariant
+import com.looks.app.ui.designsystem.LooksCard
+import com.looks.app.ui.designsystem.LooksSectionLabel
+import com.looks.app.ui.designsystem.LooksStatusPill
+import com.looks.app.ui.designsystem.LooksTextField
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -156,18 +160,27 @@ private fun CircleList(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(16.dp),
+      .padding(horizontal = 20.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     MessageBlock(state)
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = onCreate, enabled = !state.busy, modifier = Modifier.weight(1f)) {
-        Text("Create circle")
+    LooksSectionLabel("Your circles")
+
+    if (state.circles.isEmpty() && !state.loading) {
+      LooksCard {
+        Text("No circles yet", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+          "Create a family circle or join one with an invite code.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
-      OutlinedButton(onClick = onJoin, enabled = !state.busy, modifier = Modifier.weight(1f)) {
-        Text("Join with code")
-      }
+    }
+
+    state.circles.forEach { circle ->
+      CircleCard(circle = circle, onOpen = { onOpen(circle) })
     }
 
     if (state.busy) {
@@ -176,35 +189,50 @@ private fun CircleList(
       }
     }
 
-    if (state.circles.isEmpty() && !state.loading) {
-      Text(
-        text = "You are not in a circle yet. Create one, or join with an invite code.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      LooksButton(
+        text = "Create circle",
+        onClick = onCreate,
+        modifier = Modifier.weight(1f),
+        enabled = !state.busy,
+      )
+      LooksButton(
+        text = "Join with code",
+        onClick = onJoin,
+        modifier = Modifier.weight(1f),
+        variant = LooksButtonVariant.Outlined,
+        enabled = !state.busy,
       )
     }
+  }
+}
 
-    state.circles.forEach { circle ->
-      Card(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clickable { onOpen(circle) },
-      ) {
-        Row(
-          modifier = Modifier.padding(16.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(text = circle.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-              text = if (circle.isOwner) "Owner" else "Member",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          Text("Open", color = MaterialTheme.colorScheme.primary)
-        }
+@Composable
+private fun CircleCard(
+  circle: CircleSummary,
+  onOpen: () -> Unit,
+) {
+  LooksCard(
+    modifier = Modifier.fillMaxWidth(),
+    onClick = onOpen,
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      LooksAvatar(
+        initials = circle.name.take(1).uppercase(),
+        size = 44.dp,
+      )
+      Column(Modifier.weight(1f)) {
+        Text(circle.name, style = MaterialTheme.typography.titleLarge)
       }
+      LooksStatusPill(if (circle.isOwner) "Owner" else "Member")
+      Icon(
+        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = "Open ${circle.name}",
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }
@@ -227,71 +255,83 @@ private fun CircleDetail(
     modifier = Modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(16.dp),
+      .padding(horizontal = 20.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     MessageBlock(state)
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-      Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Text(text = circle.name, style = MaterialTheme.typography.headlineSmall)
-        Text(
-          text = if (circle.isOwner) "You are the owner" else "You are a member",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    LooksCard(modifier = Modifier.fillMaxWidth()) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text(circle.name, style = MaterialTheme.typography.headlineMedium)
+          Text(
+            "${if (circle.isOwner) "Owner" else "Member"} · ${state.members.size} members",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        LooksStatusPill(if (circle.isOwner) "Owner" else "Member")
       }
     }
 
     if (invite != null) {
-      Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text("Invite code", style = MaterialTheme.typography.titleSmall)
-          Text(
-            text = invite.code,
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodyLarge,
+      LooksCard(modifier = Modifier.fillMaxWidth()) {
+        LooksSectionLabel("Invite code")
+        Spacer(Modifier.height(4.dp))
+        Text(
+          text = invite.code,
+          fontFamily = FontFamily.Monospace,
+          style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+          text = "Expires ${formatExpiry(invite.expiresAt)} · up to ${invite.maxUses} uses",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          LooksButton(
+            text = "Copy code",
+            onClick = { clipboard.setText(AnnotatedString(invite.code)) },
+            modifier = Modifier.weight(1f),
+            variant = LooksButtonVariant.Outlined,
           )
-          Text(
-            text = "Expires ${formatExpiry(invite.expiresAt)} - up to ${invite.maxUses} uses",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          LooksButton(
+            text = "Done",
+            onClick = onDismissInvite,
+            modifier = Modifier.weight(1f),
+            variant = LooksButtonVariant.Text,
           )
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-              onClick = { clipboard.setText(AnnotatedString(invite.code)) },
-            ) {
-              Text("Copy code")
-            }
-            TextButton(onClick = onDismissInvite) { Text("Done") }
-          }
         }
       }
     }
 
-    if (circle.isOwner && state.invite == null) {
-      OutlinedButton(
+    if (circle.isOwner && invite == null) {
+      LooksButton(
+        text = "Create invite code",
         onClick = onInvite,
-        enabled = !state.busy,
         modifier = Modifier.fillMaxWidth(),
-      ) {
-        Text("Create invite code")
-      }
+        variant = LooksButtonVariant.Outlined,
+        enabled = !state.busy,
+      )
     }
 
-    Text("Members", style = MaterialTheme.typography.titleMedium)
+    LooksSectionLabel("Members")
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-      Column {
+    LooksCard(modifier = Modifier.fillMaxWidth()) {
+      if (state.members.isEmpty()) {
+        Text(
+          "No members loaded.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
         state.members.forEachIndexed { index, member ->
           MemberRow(
             member = member,
+            isSelf = member.uid == state.myUid,
             canRemove = circle.isOwner && member.uid != state.myUid && !member.isOwner,
             enabled = !state.busy,
             onRemove = { onRemove(member.uid) },
@@ -301,30 +341,30 @@ private fun CircleDetail(
       }
     }
 
-    Spacer(Modifier.height(4.dp))
-
-    Button(
+    LooksButton(
+      text = "Live map",
       onClick = onOpenMap,
-      enabled = !state.busy,
       modifier = Modifier.fillMaxWidth(),
-    ) {
-      Text("Live map")
-    }
-
-    OutlinedButton(
+      enabled = !state.busy,
+    )
+    LooksButton(
+      text = "History",
       onClick = onOpenHistory,
-      enabled = !state.busy,
       modifier = Modifier.fillMaxWidth(),
-    ) {
-      Text("History")
-    }
+      variant = LooksButtonVariant.Outlined,
+      enabled = !state.busy,
+    )
 
-    OutlinedButton(
+    TextButton(
       onClick = onLeave,
       enabled = !state.busy,
       modifier = Modifier.fillMaxWidth(),
     ) {
-      Text("Leave circle")
+      Text(
+        "Leave circle",
+        color = MaterialTheme.colorScheme.error,
+        fontWeight = FontWeight.Medium,
+      )
     }
 
     Text(
@@ -338,6 +378,7 @@ private fun CircleDetail(
 @Composable
 private fun MemberRow(
   member: CircleMember,
+  isSelf: Boolean,
   canRemove: Boolean,
   enabled: Boolean,
   onRemove: () -> Unit,
@@ -345,26 +386,33 @@ private fun MemberRow(
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Column(modifier = Modifier.weight(1f)) {
+    LooksAvatar(
+      initials = member.displayName.take(1).uppercase(),
+      size = 36.dp,
+    )
+    Column(Modifier.weight(1f)) {
       Text(
         text = member.displayName,
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = if (member.isOwner) FontWeight.SemiBold else FontWeight.Normal,
+        style = MaterialTheme.typography.titleSmall,
       )
       Text(
-        text = if (member.isOwner) "Owner" else "Member",
+        text = when {
+          member.isOwner -> "Owner"
+          isSelf -> "You · Member"
+          else -> "Member"
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    if (member.isOwner) {
-      AssistChip(onClick = {}, label = { Text("Owner") })
-    }
     if (canRemove) {
-      TextButton(onClick = onRemove, enabled = enabled) { Text("Remove") }
+      TextButton(onClick = onRemove, enabled = enabled) {
+        Text("Remove")
+      }
     }
   }
 }
@@ -400,11 +448,10 @@ private fun TextInputDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {
-      OutlinedTextField(
+      LooksTextField(
         value = value,
         onValueChange = { value = it },
-        label = { Text(label) },
-        singleLine = true,
+        label = label,
       )
     },
     confirmButton = {

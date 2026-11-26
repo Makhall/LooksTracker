@@ -1,5 +1,6 @@
 package com.looks.app.ui.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,6 +36,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
+import com.looks.app.ui.designsystem.LooksCard
+import com.looks.app.ui.theme.LooksTokens
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -85,10 +89,12 @@ fun HistoryScreen(
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .padding(padding),
+        .padding(padding)
+        .padding(horizontal = 20.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(0.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         items(state.members, key = { it.uid }) { member ->
@@ -103,7 +109,7 @@ fun HistoryScreen(
       }
 
       LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentPadding = PaddingValues(0.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         items(state.days, key = { it.key }) { day ->
@@ -115,23 +121,26 @@ fun HistoryScreen(
         }
       }
 
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text("${state.samples.size} samples", style = MaterialTheme.typography.titleSmall)
-          Text(
-            "${"%.2f".format(state.distanceMeters / 1000.0)} km GPS trace",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        if (state.selectedUid == state.myUid) {
-          TextButton(onClick = { showDelete = true }, enabled = !state.busy) {
-            Text("Delete day")
+      LooksCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "${"%.2f".format(state.distanceMeters / 1000.0)} km",
+              style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+              text = "${state.samples.size} samples · GPS trace",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          if (state.selectedUid == state.myUid) {
+            TextButton(onClick = { showDelete = true }, enabled = !state.busy) {
+              Text("Delete day", color = MaterialTheme.colorScheme.error)
+            }
           }
         }
       }
@@ -141,7 +150,6 @@ fun HistoryScreen(
           text = it,
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodySmall,
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
       }
       state.message?.let {
@@ -149,30 +157,40 @@ fun HistoryScreen(
           text = it,
           color = MaterialTheme.colorScheme.primary,
           style = MaterialTheme.typography.bodySmall,
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
       }
 
-      Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        HistoryMap(state)
-        if (state.loading) {
-          CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-        }
-        if (!state.loading && state.samples.isEmpty() && state.error == null) {
-          Text(
-            text = "No samples for this day.",
-            modifier = Modifier.align(Alignment.Center),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+      Surface(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth(),
+        shape = LooksTokens.CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+          1.dp,
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = LooksTokens.OutlineAlpha),
+        ),
+      ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+          HistoryMap(state)
+          if (state.loading) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+          }
+          if (!state.loading && state.samples.isEmpty() && state.error == null) {
+            Text(
+              text = "No samples for this day.",
+              modifier = Modifier.align(Alignment.Center),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
 
       Text(
         text = "© OpenStreetMap contributors · Straight-line GPS trace, not road " +
           "distance. Gaps over 5 minutes are not connected.",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(12.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.outline,
       )
     }
   }

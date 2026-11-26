@@ -1,4 +1,4 @@
-package com.looks.app.ui.map
+﻿package com.looks.app.ui.map
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -6,36 +6,35 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,6 +57,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.looks.app.data.LiveLocation
+import com.looks.app.ui.designsystem.LooksAvatar
+import com.looks.app.ui.designsystem.LooksAvatarTone
+import com.looks.app.ui.designsystem.LooksLiveDot
+import com.looks.app.ui.designsystem.LooksSectionLabel
+import com.looks.app.ui.theme.LooksTokens
 import com.looks.app.tracking.TrackingState
 import com.looks.app.tracking.TrackingStatusMode
 import java.text.SimpleDateFormat
@@ -328,19 +332,25 @@ fun LiveMapScreen(
         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
       }
 
-      Card(
+      Surface(
         modifier = Modifier
           .align(Alignment.TopCenter)
           .fillMaxWidth()
           .padding(12.dp),
+        shape = LooksTokens.CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+        border = BorderStroke(
+          1.dp,
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = LooksTokens.OutlineAlpha),
+        ),
       ) {
         Column(
-          modifier = Modifier.padding(12.dp),
+          modifier = Modifier.padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-              Text("Share my location", style = MaterialTheme.typography.titleSmall)
+              Text("Sharing", style = MaterialTheme.typography.titleMedium)
               Text(
                 text = when {
                   !state.sharing -> "Off - you are not sharing"
@@ -379,18 +389,19 @@ fun LiveMapScreen(
               color = MaterialTheme.colorScheme.primary,
             )
           }
-          OutlinedButton(
-            onClick = { showPlaceDialog = true },
-            enabled = !state.busy && selfLocation != null,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("Add place at this location")
-          }
-          TextButton(
-            onClick = { showSharingOptions = true },
-            enabled = !state.busy,
-          ) {
-            Text("Sharing options")
+          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(
+              onClick = { showPlaceDialog = true },
+              enabled = !state.busy && selfLocation != null,
+            ) {
+              Text("Add place")
+            }
+            TextButton(
+              onClick = { showSharingOptions = true },
+              enabled = !state.busy,
+            ) {
+              Text("Sharing options")
+            }
           }
           if (state.sharing && state.expiresAtMs > 0) {
             Text(
@@ -399,20 +410,10 @@ fun LiveMapScreen(
               color = MaterialTheme.colorScheme.primary,
             )
           }
-          Button(
-            onClick = { showSosDialog = true },
-            enabled = !state.busy,
-            colors = ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.error,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("SOS")
-          }
         }
       }
 
-      FloatingActionButton(
+      Surface(
         onClick = {
           focus?.let {
             map?.animateCamera(
@@ -422,9 +423,34 @@ fun LiveMapScreen(
         },
         modifier = Modifier
           .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = 196.dp),
+          .padding(end = 16.dp, bottom = 282.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
       ) {
-        Text("◎")
+        Icon(
+          Icons.Filled.Place,
+          contentDescription = "Recenter",
+          modifier = Modifier.padding(12.dp),
+        )
+      }
+
+      Surface(
+        onClick = { showSosDialog = true },
+        enabled = !state.busy,
+        modifier = Modifier
+          .align(Alignment.BottomEnd)
+          .padding(end = 16.dp, bottom = 214.dp),
+        shape = LooksTokens.CardShape,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+      ) {
+        Text(
+          "SOS",
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+        )
       }
 
       Text(
@@ -433,22 +459,31 @@ fun LiveMapScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
           .align(Alignment.BottomStart)
-          .padding(start = 12.dp, bottom = 188.dp)
-          .background(Color.White.copy(alpha = 0.82f))
-          .padding(horizontal = 4.dp, vertical = 2.dp),
+          .padding(start = 12.dp, bottom = 210.dp)
+          .background(
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+            shape = MaterialTheme.shapes.small,
+          )
+          .padding(horizontal = 6.dp, vertical = 3.dp),
       )
 
-      Card(
+      Surface(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .fillMaxWidth()
           .padding(12.dp),
+        shape = LooksTokens.CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+        border = BorderStroke(
+          1.dp,
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = LooksTokens.OutlineAlpha),
+        ),
       ) {
         Column(
-          modifier = Modifier.padding(12.dp),
+          modifier = Modifier.padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("Members", style = MaterialTheme.typography.titleSmall)
+          LooksSectionLabel("Members")
           if (state.members.isEmpty()) {
             Text(
               text = "No members found.",
@@ -561,55 +596,64 @@ private fun MemberCard(
   now: Long,
   onRing: (() -> Unit)? = null,
 ) {
-  Card(modifier = Modifier.width(200.dp)) {
+  Surface(
+    modifier = Modifier.width(200.dp),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
     Column(
       modifier = Modifier.padding(10.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
+      verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-          modifier = Modifier
-            .size(9.dp)
-            .background(
-              color = if (member.isSelf) Color(0xFF1E88E5) else Color(0xFF2E7D32),
-              shape = CircleShape,
-            ),
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        LooksAvatar(
+          initials = member.displayName.take(1).uppercase(),
+          size = 30.dp,
+          tone = if (member.isSelf) LooksAvatarTone.Primary else LooksAvatarTone.Peer,
         )
-        Spacer(Modifier.width(6.dp))
-        Text(
-          text = member.displayName + if (member.isSelf) " (you)" else "",
-          style = MaterialTheme.typography.titleSmall,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+          Text(
+            text = member.displayName + if (member.isSelf) " · you" else "",
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+          ) {
+            val location = member.location
+            if (location != null) LooksLiveDot()
+            Text(
+              text = if (location == null) {
+                "Not sharing"
+              } else {
+                ageLabel(((now - location.updatedAtMs) / 1000).coerceAtLeast(0))
+              },
+              style = MaterialTheme.typography.bodySmall,
+              color = if (location != null && (now - location.updatedAtMs) > 120_000) {
+                MaterialTheme.colorScheme.error
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
       }
 
       val location = member.location
-      if (location == null) {
+      if (location != null) {
         Text(
-          text = "Not sharing a location",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      } else {
-        val ageSeconds = ((now - location.updatedAtMs) / 1000).coerceAtLeast(0)
-        Text(
-          text = ageLabel(ageSeconds),
-          style = MaterialTheme.typography.bodySmall,
-          color = if (ageSeconds > 120) {
-            MaterialTheme.colorScheme.error
-          } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-          },
-        )
-        Text(
-          text = "Accuracy ±${location.accuracyM.roundToInt()} m",
-          style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-          text = "Battery ${location.batteryPct}%" +
+          text = "±${location.accuracyM.roundToInt()} m · Battery ${location.batteryPct}%" +
             if (location.charging) " (charging)" else "",
           style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
           text = location.motion,
@@ -626,7 +670,12 @@ private fun MemberCard(
       }
 
       if (onRing != null) {
-        TextButton(onClick = onRing) { Text("Ring") }
+        TextButton(
+          onClick = onRing,
+          modifier = Modifier.align(Alignment.End),
+        ) {
+          Text("Ring")
+        }
       }
     }
   }
