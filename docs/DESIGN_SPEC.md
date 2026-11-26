@@ -14,8 +14,8 @@ plumbing) and Phase 3a (Auth, Circles, History, Map overlays, Settings) are
 implemented. Phase 4a source is implemented: forced auto-share on create/join,
 immediate place alerts, ring without opt-in, full-screen ring, DND/background
 permission rows, and removal of history/stop controls. Phase 4b adds the
-dedicated Permissions onboarding and the Alerts feed. The Worker is **not
-deployed**; Member detail and Place edit remain.
+dedicated Permissions onboarding, Alerts feed, Member detail and Place edit.
+The Worker is **not deployed**; on-device QA remains.
 
 ## 1. Decisions taken
 
@@ -201,12 +201,12 @@ Dynamic type: sp throughout; tested at 200%.
 Signed-in root uses an 80 dp bottom NavigationBar: Map, Circles, Alerts,
 Settings. The Map tab embeds the live map with a circle picker and no second
 top bar. The Circles tab keeps the existing list/detail flow and hides the bar
-while a circle detail is open. History and Permissions push full-screen; the
-Permissions screen opens after the first create/join and from Settings. Alerts
-now loads the circle events feed. Settings contains account actions, the
-device-local appearance selector, forced-ringing status with DND access,
-background-location status and sign out. System back closes circle detail,
-permissions and history before leaving the shell.
+while a circle detail is open. History, Permissions, Member detail and the Place
+editor push full-screen; Permissions opens after the first create/join and from
+Settings. Alerts loads the live circle events feed. Settings contains account
+actions, the device-local appearance selector, forced-ringing status with DND
+access, background-location status and sign out. System back closes these pushed
+screens before leaving the shell.
 
 ### Auth
 
@@ -273,11 +273,12 @@ navigation on this pushed screen.
 
 ### Place add/edit
 
-Full-screen form with a dark map preview, center pin, radius circle and
-“drag map to adjust”; address and coordinates; name field; radius slider
-(50 m–1 km); arrive/leave alerts always on and sent immediately; no dwell or
-alert toggles; Save. Shown in edit mode with Delete place; add mode uses the same
-layout without Delete. Place alerts are forced, not reversible.
+Full-screen form with a dark map preview, center pin and radius circle; address
+from the device Geocoder plus coordinates; name field; radius slider (50 m–1 km);
+arrive/leave alerts always on and sent immediately; no dwell or alert toggles;
+Save. Add opens from the live map at the current location; edit opens from the
+Circle detail places list. The Worker upsert and delete endpoints are wired;
+delete is available in edit mode. Alerts are forced, not reversible.
 
 ### Member detail
 
@@ -304,15 +305,13 @@ layout without Delete. Place alerts are forced, not reversible.
 └────────────────────────────┘
 ```
 
-Hero with avatar, name, role and live age; 100 dp map preview with accuracy
-circle; current address and coordinates; `Open in Maps` opens the device map
-(`geo:` intent) centered on the coordinates; 2×2 status grid (battery/charging,
-accuracy, motion, updated); last alert; collapsible recent activity (two events,
-expanded by default); Ring phone and History actions; owner-only Remove from
-circle with confirmation. No sharing toggles or always-shared card. If the member
-stops reporting, show the last known state and age; if the device Geocoder has no
-address, show the saved place name and coordinates. At 200% type the screen
-scrolls; the address wraps and the map stays 100 dp.
+Implemented from the map member carousel: avatar, name, role and live age; map
+preview with accuracy circle; Geocoder address and coordinates; `Open in Maps`
+uses a `geo:` intent; 2×2 status grid (battery/charging, accuracy, motion,
+updated); Ring phone and History actions; owner-only Remove from circle with
+confirmation. If the member stops reporting, show “Not sharing” and their last
+known details. Last alert and recent activity from the mockup are not wired yet;
+Circle detail member rows do not open this screen because they lack live data.
 
 Incoming ring is implemented as `RingActivity` with a full-screen intent:
 “Incoming ring”, family context, avatar, sender name, “is ringing your phone”,
@@ -403,10 +402,9 @@ ring sender announced; full-screen ring has a notification fallback.
    Member detail and the remaining screens.
 2. **Shell** (implemented): bottom navigation, appearance setting, theme
    plumbing.
-3. **Screens** (partially implemented: Auth, Circles, History, Map overlays,
-   Settings, Incoming ring, Consent & permissions, Alerts): Auth, Map,
-   Circles/detail, Member detail, Place add/edit, Incoming ring,
-   Consent & permissions, History, Settings, dialogs.
+3. **Screens** (implemented): Auth, Map, Circles/detail, Member detail,
+   Place add/edit, Incoming ring, Consent & permissions, History, Settings,
+   dialogs.
 4. **Consent behavior** (partially implemented in source; Worker not deployed):
    forced self-sharing, permission setup (background location, notifications,
    DND access), full-screen incoming ring, forced immediate place alerts,

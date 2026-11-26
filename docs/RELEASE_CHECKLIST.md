@@ -1,14 +1,14 @@
 # Release checklist and zero-billing audit (P9)
 
-> **Phase 1+2+3a+4a/4b build check (2026-11-26):**
+> **Phase 1+2+3+4 build check (2026-11-26):**
 > `app/build/outputs/apk/release/app-release.apk` was rebuilt after the UI
-> migration, forced sharing/ringing/history/place-alert source changes, and the
-> Permissions/Alerts work at version 1.0.1 (`versionCode 2`). It is **not** the P9
-> binary recorded below and was **not** installed on either phone. The installed
-> P9 release is unchanged. The recorded P9 SHA-256 is the release evidence;
-> rebuild from commit `558c7c0` to reproduce a P9 artifact. Current check:
-> 19.56 MB, SHA-256
-> `3ef5790a592f0265386fc28002d43df99f96c384cbf9e304ea1a3c9fecfb70cb`.
+> migration, forced sharing/ringing/history/place-alert source changes, the
+> Permissions/Alerts work, and the Member detail/Place edit wiring at version
+> 1.0.1 (`versionCode 2`). It is **not** the P9 binary recorded below and was
+> **not** installed on either phone. The installed P9 release is unchanged. The
+> recorded P9 SHA-256 is the release evidence; rebuild from commit `558c7c0` to
+> reproduce a P9 artifact. Current check: 19.61 MB, SHA-256
+> `9ebf43300e6ea6008fb9750d308e96d38f780ccbac056f8e1e7121ed2f4bb02d`.
 > Worker policy changes are in source but **not deployed**.
 ## Artifact
 
