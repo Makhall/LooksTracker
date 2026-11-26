@@ -7,9 +7,8 @@
 > was **not** installed on either phone. The installed P9 release is unchanged.
 > The recorded P9 SHA-256 is the release evidence; rebuild from commit `558c7c0`
 > to reproduce a P9 artifact. Phase 4a check: 19.55 MB, SHA-256
-> `a360aa3b6f74e6eeca85718648480474352557aa92a130401342641025a743c1`.
+> `c8a600ddddc63a3cb6d9e6366c55222add945c9d866c99415a460c1072f46187`.
 > Worker policy changes are in source but **not deployed**.
-
 ## Artifact
 
 | Field | Value |
