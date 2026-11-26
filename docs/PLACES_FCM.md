@@ -54,11 +54,17 @@ fix. Geofences only run while the location service is active (sharing on).
 Evidence (2026-11-26):
 
 ```
-logcat: geofence enter Home
-RTDB events/{circle}/3829e1ab-...:
-  type enter, placeName Home, actorUid ..., eventState sent
+logcat: geofence enter Home (09:00:39)
+logcat: geofence exit Home  (09:05:58, after the 5-minute cooldown)
+RTDB events/{circle}:
+  3829e1ab-... type enter, placeName Home, eventState sent
+  d87376a9-... type exit,  placeName Home, eventState sent
+guards: duplicate eventId -> 200 {"duplicate":true}
+        far-away enter   -> 400 {"error":"implausible_event"}
 ```
 
+The exit test moved the place center from B's location to `-6.2, 106.9`;
+the local evaluator detected the two outside fixes and emitted the exit.
 FCM fan-out to a second phone is pending until phone A is reconnected.
 
 ## Known limitations
@@ -71,3 +77,5 @@ FCM fan-out to a second phone is pending until phone A is reconnected.
   devices and cache tokens before release.
 - No durable rate limiting beyond event dedupe and the client cooldown.
 - Two-phone geofence push is pending; phone A was disconnected during P6.
+- Test data: the `Home` place `fc43bfc6-...` was moved to `-6.2, 106.9`
+  for the exit test; delete or recreate it before release.
