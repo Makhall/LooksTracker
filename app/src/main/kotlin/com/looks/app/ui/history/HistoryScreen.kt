@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.looks.app.ui.designsystem.LooksCard
 import com.looks.app.ui.designsystem.LooksSectionLabel
+import com.looks.app.ui.map.OpenFreeMapStyles
 import com.looks.app.ui.theme.LocalLooksExtendedColors
 import com.looks.app.ui.theme.LooksTokens
 import java.text.SimpleDateFormat
@@ -211,8 +213,8 @@ fun HistoryScreen(
       }
 
       Text(
-        text = "© OpenStreetMap contributors · Straight-line GPS trace, not road " +
-          "distance. Gaps over 5 minutes are not connected.",
+        text = "© OpenFreeMap · © OpenStreetMap contributors · Straight-line GPS " +
+          "trace, not road distance. Gaps over 5 minutes are not connected.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
       )
@@ -346,31 +348,40 @@ private fun HistoryMap(state: HistoryUiState) {
   LaunchedEffect(mapView) {
     mapView.getMapAsync { mapLibreMap ->
       map = mapLibreMap
-      mapLibreMap.setStyle(Style.Builder().fromUri("asset://osm_style.json")) { style ->
-        style.addSource(
-          GeoJsonSource(LINE_SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>())),
-        )
-        style.addLayer(
-          LineLayer(LINE_LAYER, LINE_SOURCE).withProperties(
-            PropertyFactory.lineColor("#1E88E5"),
-            PropertyFactory.lineWidth(4f),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-          ),
-        )
-        style.addSource(
-          GeoJsonSource(POINT_SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>())),
-        )
-        style.addLayer(
-          CircleLayer(POINT_LAYER, POINT_SOURCE).withProperties(
-            PropertyFactory.circleColor(Expression.get("color")),
-            PropertyFactory.circleRadius(7f),
-            PropertyFactory.circleStrokeWidth(2f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-          ),
-        )
-        styleReady = true
-      }
+    }
+  }
+
+  val darkMap = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+  LaunchedEffect(map, darkMap) {
+    val mapLibreMap = map ?: return@LaunchedEffect
+    styleReady = false
+    fittedKey = null
+    mapLibreMap.setStyle(
+      Style.Builder().fromUri(OpenFreeMapStyles.forDarkMode(darkMap)),
+    ) { style ->
+      style.addSource(
+        GeoJsonSource(LINE_SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>())),
+      )
+      style.addLayer(
+        LineLayer(LINE_LAYER, LINE_SOURCE).withProperties(
+          PropertyFactory.lineColor("#1E88E5"),
+          PropertyFactory.lineWidth(4f),
+          PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+          PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+      )
+      style.addSource(
+        GeoJsonSource(POINT_SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>())),
+      )
+      style.addLayer(
+        CircleLayer(POINT_LAYER, POINT_SOURCE).withProperties(
+          PropertyFactory.circleColor(Expression.get("color")),
+          PropertyFactory.circleRadius(7f),
+          PropertyFactory.circleStrokeWidth(2f),
+          PropertyFactory.circleStrokeColor("#FFFFFF"),
+        ),
+      )
+      styleReady = true
     }
   }
 

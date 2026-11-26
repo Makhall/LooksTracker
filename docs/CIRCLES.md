@@ -29,9 +29,13 @@ checks `aud`, `iss`, `exp`, `iat` and `sub`, and caches keys per isolate.
 - `circles/{id}/members/{uid}` - role, joinedAt, **displayName** (copied by the
   Worker so members can see each other without reading private profiles)
 - `users/{uid}/circleIndex/{circleId}` - name, role, joinedAt (Worker-maintained)
-- `invites/{sha256(code)}` - circleId, createdBy, expiresAt, maxUses, usedCount,
+- `invites/{sha256(pin)}` - circleId, createdBy, expiresAt, maxUses, usedCount,
   revoked. **Top-level instead of `circles/{id}/invites`** so redemption is a
-  direct document read by code hash, with no collection-group query.
+  direct document read by code hash, with no collection-group query. Since
+  2026-11-26, a PIN is six digits, `maxUses` is 1 and `expiresAt` is ten minutes
+  after creation.
+- RTDB `inviteAttempts/{uid}` - failed-attempt window, count and block expiry.
+  Five failed redemptions in ten minutes block that account for ten minutes.
 - RTDB `access/{circleId}/{uid}` - `{ role, joinedAt }`, written only by the
   Worker with OAuth admin credentials.
 
@@ -59,22 +63,36 @@ service account has the right IAM roles.
 - No token / invalid token -> 401.
 - Non-member cannot create an invite (403 `not_member`).
 - Non-owner member cannot create an invite (403 `not_owner`).
-- Invite codes are random 24-byte values; only the SHA-256 hash is stored.
-- Expiry and usage limits are enforced server-side.
-- Re-redeeming as an existing member is idempotent and does not consume a use.
+- Invite PINs use a cryptographic random six-digit value; only the SHA-256 hash
+  is stored.
+- Expiry (10 minutes) and single use are enforced server-side.
+- Five failed redemptions in ten minutes return `429 rate_limited`.
+- Re-redeeming as an existing member is idempotent for an unused PIN and does
+  not consume a use; a used or expired PIN is rejected first.
 - Removed member loses Firestore reads immediately (403) and the circle
   disappears from their index.
 - Leaving deletes membership, index and RTDB access.
 
 ## Known limitations (tracked for later milestones)
 
-- No durable rate limiting yet (P6/P9 hardening).
+- Invite failures are rate-limited per Firebase account. A global IP-level
+  limit is not implemented yet.
 - Owner must remove other members before leaving; no ownership transfer.
 - No invite revocation UI yet (the `revoked` flag exists).
 - Cross-database updates are not atomic; RTDB revocation happens before
   Firestore deletion, and additions retry idempotently.
 - Worker CPU was not formally benchmarked; all P3 requests stayed inside the
   Free limit (no 1102 errors). P6 should measure under `wrangler tail`.
+
+## 6-digit PIN UAT (2026-11-26)
+
+| Step | Result |
+|---|---|
+| Owner creates a PIN | `869 053`, expiry ten minutes, single use |
+| Member leaves and rejoins with PIN | success; 3/3 permission steps show Granted |
+| Invite document | `maxUses=1`, `usedCount=1`, expiry exactly ten minutes after creation |
+| Map member card | Ring button removed; Ring remains in Member detail |
+| OpenFreeMap | Light vector style in Light, Dark vector style in Dark |
 
 ## P3 two-phone UAT (2026-11-25)
 

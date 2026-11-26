@@ -1,4 +1,4 @@
-# Looks privacy policy (private family use)
+﻿# Looks privacy policy (private family use)
 
 Looks is a private, consent-based location-sharing app for a small family
 circle. It is **not** an emergency service or a guaranteed tracking system.
@@ -41,9 +41,9 @@ Strangers, non-members and former members are denied by security rules.
 
 ## Third parties
 
-- Google Firebase (Auth, Firestore, RTDB, FCM) — Spark plan, no billing.
-- Cloudflare Workers Free — event relay and FCM sender.
-- OpenStreetMap tiles — map display; standard tile requests include device IP.
+- Google Firebase (Auth, Firestore, RTDB, FCM) â€” Spark plan, no billing.
+- Cloudflare Workers Free â€” event relay and FCM sender.
+- OpenFreeMap vector tiles (OpenMapTiles/OpenStreetMap data) - map display; standard tile and font requests include device IP.
 
 No ads, analytics SDKs, data selling, or public discovery.
 
@@ -60,3 +60,4 @@ services. A powered-off or force-stopped phone cannot be tracked or rung.
 ## Contact
 
 The project owner controls the Firebase project and the Cloudflare Worker.
+

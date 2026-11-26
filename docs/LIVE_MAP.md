@@ -1,4 +1,4 @@
-# Live map and foreground tracking (P4)
+﻿# Live map and foreground tracking (P4)
 
 ## Data path
 
@@ -49,12 +49,14 @@ item.
 
 ## Map
 
-- MapLibre Native `13.7.1`, OSM raster style in `assets/osm_style.json`.
+- MapLibre Native `13.7.1` with OpenFreeMap vector styles: Liberty in light
+  theme and Dark in dark theme. No API key, billing account, or paid tiles.
 - Members are drawn as GeoJSON points (blue = you, green = others) with
   meter-accurate accuracy fills generated as 64-point polygons.
-- Member cards show freshness, accuracy, battery, charging and motion.
+- Member cards show freshness, accuracy, battery, charging and motion. The map
+  card has no Ring action; Ring is in Member detail.
 - "Not sharing a location" is shown when a member has no readable live node.
-- Visible "© OpenStreetMap contributors" label plus MapLibre attribution.
+- Visible "© OpenFreeMap · © OpenStreetMap" label plus MapLibre attribution.
 - A denied read (member not sharing) retries every 20 s so a member who starts
   sharing appears without reopening the screen.
 
@@ -79,10 +81,11 @@ Screenshots: `map-a2.png`, `map-b1.png` (local UAT artifacts, not committed).
 - Adaptive cadence, power save and viewer boost are implemented; see
   `BACKGROUND.md`.
 - No history recording, route replay, or temporary sharing expiry UI.
-- OSM public tiles are for small family use with attribution; monitor the tile
-  policy and keep the style replaceable.
+- OpenFreeMap public tiles are free with attribution but have no SLA; keep the style replaceable and monitor availability.
 - Screen-off behavior is tested as a short smoke run; a full battery evaluation
   remains open.
 - Listener retry for non-sharing members is every 20 s (quota trade-off).
 - Device clock is trusted for freshness; `serverUpdatedAtMs` is recorded for
   auditing only.
+
+

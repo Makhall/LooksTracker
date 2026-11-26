@@ -1,4 +1,4 @@
-# External dependencies and terms register (release audit)
+﻿# External dependencies and terms register (release audit)
 
 | Component | Use | License / terms | Notes |
 |---|---|---|---|
@@ -9,23 +9,22 @@
 | Firebase Spark | auth, DB, FCM | Firebase Terms / quotas | no Cloud Functions |
 | Cloudflare Workers | trusted API | Cloudflare Self-Serve Terms | Free plan |
 | MapLibre Native Android | map renderer | BSD-2-Clause | attribution retained |
-| OpenStreetMap data/tiles | map content | ODbL data; tile usage policy | small family use, attribution, no bulk download |
+| OpenFreeMap vector tiles | map content/style | MIT service, OpenMapTiles/ODbL data | free public instance, no key/billing, attribution, no SLA |
 | OkHttp | HTTPS client | Apache-2.0 | |
 | kotlinx.serialization | JSON | Apache-2.0 | |
 | Google Play services / Credential Manager | Google sign-in | Google APIs Terms | |
-| Coil? | not used | — | |
+| Coil? | not used | â€” | |
 
 ## Attribution
 
-- "© OpenStreetMap contributors" is shown on the live map, history map, and in
-  the map style source.
+- "© OpenFreeMap · © OpenStreetMap" is shown on the live map and history screen.
 - MapLibre attribution/logo is retained by the SDK.
 
 ## Policy notes
 
-- OSM public tile servers are not a guaranteed free CDN; the style URL is
-  replaceable and must remain policy-compliant.
+- OpenFreeMap is a free public instance with no SLA; the style URL is replaceable and attribution must remain.
 - Firebase and Cloudflare free-plan terms and quotas can change; recheck at
   each release.
 - No paid map, routing, geocoding, Places, Cloud Functions, Cloud Run or Storage
   dependency is used.
+

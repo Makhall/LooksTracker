@@ -1,4 +1,4 @@
-# Maintenance runbook
+﻿# Maintenance runbook
 
 ## Deploy backend
 
@@ -80,6 +80,7 @@ Weekly during development, daily during load tests:
 ## Known operational risks
 
 - Xiaomi/OEM battery managers can stop the foreground service or delay FCM.
-- OSM public tiles can rate-limit; keep the style replaceable and attribute OSM.
+- OpenFreeMap public tiles have no SLA; keep the style replaceable and attribute OpenFreeMap/OpenStreetMap.
 - Worker Free 10 ms CPU; keep event handlers lean and avoid per-fix Worker calls.
 - Service-account key compromise requires rotation and secret update.
+

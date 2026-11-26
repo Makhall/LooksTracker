@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
@@ -97,11 +96,6 @@ fun PermissionsScreen(
     mutableStateOf(notificationManager.isNotificationPolicyAccessGranted)
   }
 
-  val locationLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestMultiplePermissions(),
-  ) {
-    locationGranted = hasLocation()
-  }
   val notificationLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission(),
   ) {
@@ -118,12 +112,19 @@ fun PermissionsScreen(
   BackHandler { onBack() }
 
   val complete = listOf(
-    locationGranted,
-    backgroundGranted,
+    locationGranted && backgroundGranted,
     notificationsGranted,
     dndGranted,
   ).count { it }
   val largeText = LocalDensity.current.fontScale >= 1.5f
+  val openAppSettings = {
+    context.startActivity(
+      Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.parse("package:${context.packageName}"),
+      ),
+    )
+  }
 
   Scaffold(
     modifier = modifier,
@@ -136,7 +137,7 @@ fun PermissionsScreen(
         actions = {
           if (!largeText) {
             Text(
-              "$complete of 4",
+              "$complete of 3",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(end = 16.dp),
@@ -156,7 +157,7 @@ fun PermissionsScreen(
     ) {
       if (largeText) {
         Text(
-          "$complete of 4 granted",
+          "$complete of 3 granted",
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -199,30 +200,19 @@ fun PermissionsScreen(
         LooksPermissionRow(
           icon = Icons.Filled.Place,
           title = "Location",
-          subtitle = "Precise · while using the app",
-          state = if (locationGranted) LooksPermissionState.Granted else LooksPermissionState.Required,
-          onAllow = {
-            locationLauncher.launch(
-              arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-              ),
-            )
+          subtitle = "Allow all the time for live sharing",
+          state = if (locationGranted && backgroundGranted) {
+            LooksPermissionState.Granted
+          } else {
+            LooksPermissionState.Required
           },
+          onAllow = openAppSettings,
         )
-        LooksPermissionRow(
-          icon = Icons.Filled.Home,
-          title = "Background location",
-          subtitle = "Keep sharing when the screen is off",
-          state = if (backgroundGranted) LooksPermissionState.Granted else LooksPermissionState.Required,
-          onAllow = {
-            context.startActivity(
-              Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}"),
-              ),
-            )
-          },
+        Text(
+          "In App settings: Permissions → Location → Allow all the time.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(start = 40.dp, bottom = 8.dp),
         )
         LooksPermissionRow(
           icon = Icons.Filled.Notifications,
@@ -258,11 +248,11 @@ fun PermissionsScreen(
         text = "Continue",
         onClick = onDone,
         modifier = Modifier.fillMaxWidth(),
-        enabled = complete == 4,
+        enabled = complete == 3,
       )
-      if (complete < 4) {
+      if (complete < 3) {
         Text(
-          "Grant all permissions to continue.",
+          "Complete all three steps to continue.",
           modifier = Modifier.fillMaxWidth(),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.outline,

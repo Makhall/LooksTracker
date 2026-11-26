@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -16,12 +17,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,6 +43,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -115,6 +119,7 @@ fun LiveMapScreen(
   val state by vm.uiState.collectAsStateWithLifecycle()
   val tracking by TrackingState.status.collectAsStateWithLifecycle()
   val largeText = LocalDensity.current.fontScale >= 1.5f
+  val darkMap = MaterialTheme.colorScheme.surface.luminance() < 0.5f
   var bottomOverlayHeightPx by remember { mutableStateOf(0) }
   val bottomOverlayHeight = with(LocalDensity.current) {
     bottomOverlayHeightPx.toDp()
@@ -213,40 +218,47 @@ fun LiveMapScreen(
         (210 * density).toInt(),
       )
       mapLibreMap.uiSettings.setAttributionEnabled(true)
-      mapLibreMap.setStyle(Style.Builder().fromUri("asset://osm_style.json")) { style ->
-        style.addSource(
-          GeoJsonSource(PLACES_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
-        )
-        style.addLayer(
-          FillLayer(PLACES_LAYER_ID, PLACES_SOURCE_ID).withProperties(
-            PropertyFactory.fillColor("#F9A825"),
-            PropertyFactory.fillOpacity(0.10f),
-            PropertyFactory.fillOutlineColor("#F9A825"),
-          ),
-        )
-        style.addSource(
-          GeoJsonSource(ACCURACY_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
-        )
-        style.addLayer(
-          FillLayer(ACCURACY_LAYER_ID, ACCURACY_SOURCE_ID).withProperties(
-            PropertyFactory.fillColor(Expression.get("color")),
-            PropertyFactory.fillOpacity(0.12f),
-            PropertyFactory.fillOutlineColor(Expression.get("color")),
-          ),
-        )
-        style.addSource(
-          GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
-        )
-        style.addLayer(
-          CircleLayer(LAYER_ID, SOURCE_ID).withProperties(
-            PropertyFactory.circleColor(Expression.get("color")),
-            PropertyFactory.circleRadius(8f),
-            PropertyFactory.circleStrokeWidth(2f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-          ),
-        )
-        styleReady = true
-      }
+    }
+  }
+
+  LaunchedEffect(map, darkMap) {
+    val mapLibreMap = map ?: return@LaunchedEffect
+    styleReady = false
+    mapLibreMap.setStyle(
+      Style.Builder().fromUri(OpenFreeMapStyles.forDarkMode(darkMap)),
+    ) { style ->
+      style.addSource(
+        GeoJsonSource(PLACES_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+      )
+      style.addLayer(
+        FillLayer(PLACES_LAYER_ID, PLACES_SOURCE_ID).withProperties(
+          PropertyFactory.fillColor("#F9A825"),
+          PropertyFactory.fillOpacity(0.10f),
+          PropertyFactory.fillOutlineColor("#F9A825"),
+        ),
+      )
+      style.addSource(
+        GeoJsonSource(ACCURACY_SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+      )
+      style.addLayer(
+        FillLayer(ACCURACY_LAYER_ID, ACCURACY_SOURCE_ID).withProperties(
+          PropertyFactory.fillColor(Expression.get("color")),
+          PropertyFactory.fillOpacity(0.12f),
+          PropertyFactory.fillOutlineColor(Expression.get("color")),
+        ),
+      )
+      style.addSource(
+        GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList<Feature>())),
+      )
+      style.addLayer(
+        CircleLayer(LAYER_ID, SOURCE_ID).withProperties(
+          PropertyFactory.circleColor(Expression.get("color")),
+          PropertyFactory.circleRadius(8f),
+          PropertyFactory.circleStrokeWidth(2f),
+          PropertyFactory.circleStrokeColor("#FFFFFF"),
+        ),
+      )
+      styleReady = true
     }
   }
 
@@ -290,7 +302,6 @@ fun LiveMapScreen(
 
   var centered by rememberSaveable { mutableStateOf(false) }
   var showSosDialog by rememberSaveable { mutableStateOf(false) }
-  var ringTarget by remember { mutableStateOf<MemberLive?>(null) }
   val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
     if (styleReady && !centered && focus != null) {
@@ -426,17 +437,19 @@ fun LiveMapScreen(
         },
         modifier = Modifier
           .align(Alignment.BottomEnd)
-          .padding(end = 16.dp, bottom = bottomOverlayHeight + 76.dp),
+          .padding(end = 16.dp, bottom = bottomOverlayHeight + 76.dp)
+          .size(48.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = Color.White,
+        contentColor = Color(0xFF1A73E8),
+        shadowElevation = 8.dp,
       ) {
-        Icon(
-          Icons.Filled.Place,
-          contentDescription = "Recenter",
-          modifier = Modifier.padding(12.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+          RecenterIcon(
+            modifier = Modifier.size(24.dp),
+            tint = Color(0xFF1A73E8),
+          )
+        }
       }
 
       Surface(
@@ -457,7 +470,7 @@ fun LiveMapScreen(
       }
 
       Text(
-        text = if (largeText) "© OSM" else "© OpenStreetMap contributors",
+        text = if (largeText) "© OpenFreeMap · © OSM" else "© OpenFreeMap · © OpenStreetMap contributors",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
@@ -501,11 +514,6 @@ fun LiveMapScreen(
                   member = member,
                   now = state.now,
                   largeText = largeText,
-                  onRing = if (!member.isSelf) {
-                    { ringTarget = member }
-                  } else {
-                    null
-                  },
                   onOpen = { onOpenMember(member) },
                 )
               }
@@ -514,32 +522,6 @@ fun LiveMapScreen(
         }
       }
     }
-  }
-
-  ringTarget?.let { target ->
-    AlertDialog(
-      onDismissRequest = { ringTarget = null },
-      title = { Text("Ring ${target.displayName}?") },
-      text = {
-        Text(
-          "Their phone rings for up to 20 seconds. Do Not Disturb access and " +
-            "alarm-volume limits still apply.",
-        )
-      },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            ringTarget = null
-            vm.ring(target.uid)
-          },
-        ) {
-          Text("Ring")
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { ringTarget = null }) { Text("Cancel") }
-      },
-    )
   }
 
   if (showSosDialog) {
@@ -570,11 +552,29 @@ fun LiveMapScreen(
 }
 
 @Composable
+private fun RecenterIcon(
+  modifier: Modifier = Modifier,
+  tint: Color,
+) {
+  Canvas(modifier) {
+    val stroke = 2.dp.toPx()
+    val radius = size.minDimension / 2f - stroke * 2f
+    val center = Offset(size.width / 2f, size.height / 2f)
+    val tick = 2.5.dp.toPx()
+    drawCircle(tint, radius = radius, style = Stroke(width = stroke))
+    drawCircle(tint, radius = 2.4.dp.toPx())
+    drawLine(tint, Offset(center.x, center.y - radius - tick), Offset(center.x, center.y - radius + tick), stroke)
+    drawLine(tint, Offset(center.x, center.y + radius - tick), Offset(center.x, center.y + radius + tick), stroke)
+    drawLine(tint, Offset(center.x - radius - tick, center.y), Offset(center.x - radius + tick, center.y), stroke)
+    drawLine(tint, Offset(center.x + radius - tick, center.y), Offset(center.x + radius + tick, center.y), stroke)
+  }
+}
+
+@Composable
 private fun MemberCard(
   member: MemberLive,
   now: Long,
   largeText: Boolean,
-  onRing: (() -> Unit)? = null,
   onOpen: (() -> Unit)? = null,
 ) {
   Surface(
@@ -658,14 +658,6 @@ private fun MemberCard(
         }
       }
 
-      if (onRing != null) {
-        TextButton(
-          onClick = onRing,
-          modifier = Modifier.align(Alignment.End),
-        ) {
-          Text("Ring")
-        }
-      }
     }
   }
 }

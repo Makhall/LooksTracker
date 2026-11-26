@@ -1,23 +1,22 @@
 # Release checklist and zero-billing audit (P9)
 
-> **QA build (2026-11-26):** the release APK was rebuilt after the end-to-end
-> QA fixes at version **1.0.8** (`versionCode 9`), 19.64 MB, SHA-256
-> `26b96c7a7267829fc6e21cc2e28a03b281caf32bfa68642f75a6f04ba45c4ec2`.
-> It is installed on the Android 16 QA phone (`6HSOUGQWFQZLXS7X`); the Android
-> 14 phone still runs P9. This is not the P9 binary recorded below. The Worker
-> is deployed (`a63df0ee-9aa5-42cc-8fa2-fef7d584ce4f`).
+> **Feature build (2026-11-26):** version **1.1.0** (`versionCode 11`), 19.64 MB,
+> SHA-256 `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09`.
+> Installed on both QA phones (Android 16 `6HSOUGQWFQZLXS7X`, Android 14
+> `x4xsfquwayrc6xjv`). This is not the P9 binary recorded below. The Worker is
+> deployed at version `a5965170-c1bc-4002-b6b6-04dded24d50b`.
 ## QA artifact
 
 | Field | Value |
 |---|---|
 | Package | `com.looks.app` |
-| Version | **1.0.8** (`versionCode 9`) |
+| Version | **1.1.0** (`versionCode 11`) |
 | Min / target SDK | 29 / 36 |
 | ABI | arm64-v8a |
 | Size | 19.64 MB |
 | APK | `app/build/outputs/apk/release/app-release.apk` |
-| SHA-256 | `26b96c7a7267829fc6e21cc2e28a03b281caf32bfa68642f75a6f04ba45c4ec2` |
-| Installed | Android 16 `6HSOUGQWFQZLXS7X` |
+| SHA-256 | `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09` |
+| Installed | Android 16 and Android 14 |
 | Signing | release keystore `C:\keys\looks-release.jks`, alias `looks` |
 
 ## P9 artifact
@@ -56,7 +55,7 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 ## Deployed backend
 
 - Worker: `https://looks-worker.siddiqmakhalli17.workers.dev` (version
-  `a63df0ee-9aa5-42cc-8fa2-fef7d584ce4f`, health OK)
+  `a5965170-c1bc-4002-b6b6-04dded24d50b`, health OK)
 - Firestore and RTDB rules: deployed (default deny)
 - Worker secret: `GOOGLE_SERVICE_ACCOUNT_JSON`
 - FCM: HTTP v1, `firebase.messaging` scope
@@ -83,7 +82,14 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
   token never registered after sign-in, share prefs listener not retrying after
   an auth race, ring sender-name contrast, and 200% layout breakage in Settings,
   status/permission rows, bottom navigation and map overlays.
-- Android 14 was not reimaged with 1.0.8; P9 remains there.
+- **1.1.0 feature UAT (both phones, 2026-11-26):** generated a 6-digit PIN
+  (`869 053`), confirmed the Firestore invite was `maxUses=1` with a ten-minute
+  expiry, left the circle and rejoined with the PIN (`usedCount=1`). The
+  Permissions screen showed 3 steps with one Location row, opened App settings,
+  and returned to 3/3 after granting All the time. OpenFreeMap vector maps
+  rendered in Light and Dark; the map member card has no Ring action; the
+  recenter control is the white crosshair button. Ring remains in Member
+  detail.
 
 ## Post-release reset (2026-11-26)
 
@@ -111,13 +117,15 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - History records only while live sharing is on.
 - No in-app SOS/ring history screen.
 - No invitation-revocation UI.
-- Screen-off testing was an 8-minute run, not the full 15/30/60-minute battery
-  evaluation.
-- Android 14 (`x4xsfquwayrc6xjv`) still runs P9; install 1.0.8 there before
-  repeating two-phone ring and battery tests.
+- Screen-off testing was a five-minute locked/swiped-away run on Android 14,
+  not the full 15/30/60-minute battery evaluation.
+- OpenFreeMap is a free public service with no SLA; base tiles require network.
+- Six-digit PIN rate limiting is per Firebase account; a global/IP limit is not
+  implemented.
+- Full-screen intent behavior still needs Android 14 OEM review.
 - Alerts rows are read-only; tap actions remain pending.
-- The 1.0.8 ring path was verified with a test FCM payload, not a second
-  signed-in phone.
+- The ring path was verified with a test FCM payload, not a second signed-in
+  phone on 1.1.0.
 
 ## Rollback
 

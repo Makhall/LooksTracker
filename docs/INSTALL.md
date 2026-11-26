@@ -1,4 +1,4 @@
-# Install and user guide (Looks 1.0.1)
+﻿# Install and user guide (Looks 1.0.1)
 
 ## Requirements
 
@@ -20,7 +20,7 @@ with the same key.
 
 1. Sign in with Google or email/password.
 2. Allow notifications (Android 13+) and location permissions.
-3. Create a circle (Circles -> Create circle) or join with an invite code.
+3. Create a circle (Circles -> Create circle) or join with the owner's 6-digit PIN.
 4. Open the circle -> Live map.
 5. Turn on **Share my location** or use **Sharing options -> 15 min / 1 hour**.
 
@@ -53,7 +53,7 @@ with the same key.
 |---|---|
 | Location stale | GPS on, precise location permission, sharing on, battery restriction |
 | No alerts | Notification permission, FCM/Play services, battery saver, force-stop |
-| Map blank | Internet; OSM tile availability; coordinates still shown in cards |
+| Map blank | Internet; OpenFreeMap availability; coordinates still shown in cards |
 | Ring not heard | Ring opt-in, volume/DND, force-stopped app |
 | SOS not delivered | Network/Worker/FCM; app shows a failure and asks you to call directly |
 | Cannot install update | Same signing key; uninstall only if you accept data loss |
@@ -68,3 +68,4 @@ delete history you want removed, and leave circles you no longer need.
 
 Best-effort only. Do not rely on Looks for emergencies. Powered-off or
 force-stopped phones cannot report location or be rung.
+

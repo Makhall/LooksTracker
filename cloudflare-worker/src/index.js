@@ -31,7 +31,7 @@ const fail = (status, code) => json({ error: code }, status);
 
 const CIRCLE_ID = /^[A-Za-z0-9-]{1,64}$/;
 const UID = /^[A-Za-z0-9]{1,128}$/;
-const INVITE_CODE = /^[A-Za-z0-9_-]{20,64}$/;
+const INVITE_CODE = /^\d{6}$/;
 const EVENT_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export default {
@@ -126,11 +126,40 @@ async function sha256Hex(value) {
     .join("");
 }
 
-function randomCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function randomPin() {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(value).padStart(6, "0");
+}
+
+const INVITE_WINDOW_MS = 10 * 60_000;
+const INVITE_MAX_FAILURES = 5;
+
+async function inviteAttempts(env, uid) {
+  return (await rtdbGet(env, `inviteAttempts/${uid}`)) || {};
+}
+
+async function inviteRateLimited(env, uid) {
+  const attempts = await inviteAttempts(env, uid);
+  const blockedUntilMs = Number(attempts.blockedUntilMs || 0);
+  return blockedUntilMs > Date.now();
+}
+
+async function recordInviteFailure(env, uid) {
+  const now = Date.now();
+  const attempts = await inviteAttempts(env, uid);
+  const windowStartMs = Number(attempts.windowStartMs || 0);
+  const sameWindow = now - windowStartMs <= INVITE_WINDOW_MS;
+  const count = sameWindow ? Number(attempts.count || 0) + 1 : 1;
+  const blockedUntilMs = count >= INVITE_MAX_FAILURES ? now + INVITE_WINDOW_MS : 0;
+  await rtdbPut(env, `inviteAttempts/${uid}`, {
+    windowStartMs: sameWindow ? windowStartMs : now,
+    count,
+    blockedUntilMs,
+  });
+}
+
+async function clearInviteFailures(env, uid) {
+  await rtdbDelete(env, `inviteAttempts/${uid}`);
 }
 
 async function memberDoc(env, circleId, uid) {
@@ -215,7 +244,8 @@ async function createCircle(request, env, user) {
   return json({ circleId, name, role: "owner" }, 201);
 }
 
-// POST /v1/circles/{circleId}/invites  { maxUses?, expiresHours? }
+// POST /v1/circles/{circleId}/invites
+// A PIN is fixed policy: six digits, one use, ten minutes.
 async function createInvite(request, env, user, circleId) {
   if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
 
@@ -226,15 +256,19 @@ async function createInvite(request, env, user, circleId) {
   const body = await readJson(request);
   if (!body) return fail(400, "invalid_json");
 
-  const maxUses = Number.isInteger(body.maxUses) ? body.maxUses : 5;
-  const expiresHours = Number.isInteger(body.expiresHours) ? body.expiresHours : 24;
-  if (maxUses < 1 || maxUses > 10) return fail(400, "invalid_max_uses");
-  if (expiresHours < 1 || expiresHours > 168) return fail(400, "invalid_expiry");
-
-  const code = randomCode();
-  const hash = await sha256Hex(code);
+  const maxUses = 1;
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + expiresHours * 3600_000).toISOString();
+  const expiresAt = new Date(now.getTime() + INVITE_WINDOW_MS).toISOString();
+
+  let code = "";
+  let hash = "";
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    code = randomPin();
+    hash = await sha256Hex(code);
+    if (!(await fsGet(env, `invites/${hash}`))) break;
+    code = "";
+  }
+  if (!code) return fail(500, "invite_create_failed");
 
   const result = await fsCommit(env, [
     {
@@ -264,28 +298,37 @@ async function redeemInvite(request, env, user) {
   const body = await readJson(request);
   if (!body || typeof body.code !== "string") return fail(400, "invalid_code");
 
-  const code = body.code.trim();
-  if (!INVITE_CODE.test(code)) return fail(400, "invalid_code");
+  if (await inviteRateLimited(env, user.uid)) return fail(429, "rate_limited");
+
+  const code = body.code.replace(/\s+/g, "");
+  const failAttempt = async (status, error) => {
+    await recordInviteFailure(env, user.uid);
+    return fail(status, error);
+  };
+
+  if (!INVITE_CODE.test(code)) return await failAttempt(400, "invalid_code");
 
   const hash = await sha256Hex(code);
   const invite = await fsGet(env, `invites/${hash}`);
-  if (!invite) return fail(404, "invite_not_found");
-  if (readBool(invite, "revoked")) return fail(409, "invite_revoked");
+  if (!invite) return await failAttempt(404, "invite_not_found");
+  if (readBool(invite, "revoked")) return await failAttempt(409, "invite_revoked");
 
   const expiresAt = readTimestamp(invite, "expiresAt");
   if (!expiresAt || Date.parse(expiresAt) <= Date.now()) {
-    return fail(409, "invite_expired");
+    return await failAttempt(409, "invite_expired");
   }
   const maxUses = readInt(invite, "maxUses");
   const usedCount = readInt(invite, "usedCount");
-  if (usedCount >= maxUses) return fail(409, "invite_used");
+  if (usedCount >= maxUses) return await failAttempt(409, "invite_used");
 
   const circleId = readString(invite, "circleId");
-  if (!circleId || !CIRCLE_ID.test(circleId)) return fail(409, "invite_invalid");
+  if (!circleId || !CIRCLE_ID.test(circleId)) {
+    return await failAttempt(409, "invite_invalid");
+  }
 
   const circle = await fsGet(env, `circles/${circleId}`);
   if (!circle || readString(circle, "status") !== "active") {
-    return fail(409, "circle_unavailable");
+    return await failAttempt(409, "circle_unavailable");
   }
 
   const displayName = await displayNameFor(env, user);
@@ -327,11 +370,12 @@ async function redeemInvite(request, env, user) {
   if (!result.ok) {
     const existing = await memberDoc(env, circleId, user.uid);
     if (existing) {
+      await clearInviteFailures(env, user.uid);
       await enableForcedSharing(env, circleId, user.uid);
       return json({ circleId, circleName, role: "member", alreadyMember: true });
     }
     if (result.status === 400 || result.status === 409) {
-      return fail(409, "invite_conflict");
+      return await failAttempt(409, "invite_conflict");
     }
     return fail(500, "join_failed");
   }
@@ -340,6 +384,7 @@ async function redeemInvite(request, env, user) {
     role: "member",
     joinedAt: Date.now(),
   });
+  await clearInviteFailures(env, user.uid);
   await enableForcedSharing(env, circleId, user.uid);
 
   return json({ circleId, circleName, role: "member" }, 201);

@@ -70,19 +70,21 @@ wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
 
 ## Release
 
-- Version **1.0.1** (`versionCode 2`), arm64-v8a, minSdk 29, targetSdk 36.
+- Feature build **1.1.0** (`versionCode 11`), arm64-v8a, minSdk 29, targetSdk 36.
 - APK SHA-256:
-  `660128b58689d7d7d2db9d298b2000a075571b172e89aeb4345b7369914adfc5`
-- Size: 18.8 MB (R8 + arm64 only).
+  `7c33a6d3036740f9865745d38ad6937ac87582ef4a1ec179499dbf7215560d09`
+- Size: 19.64 MB (R8 + arm64 only).
+- P9 remains the last published release; 1.1.0 is the current QA build on both
+  phones.
 
-## Accounts after the P9 reset
-
-The test accounts were removed and all test circles/places/events/history were
-deleted. The project is empty and ready for real family accounts:
+## First run
 
 1. Sign in with a real Google or email account on each phone.
-2. Create a circle on one phone, invite the other.
-3. Grant location and notification permissions.
-4. Turn on sharing only when you want it.
+2. Create a circle on one phone and share its six-digit, single-use PIN.
+3. Grant location (Allow all the time), notifications and DND access.
+4. Joining starts live location, history and ringing automatically. Leave the
+   circle to stop sharing; there is no per-circle toggle.
 
-The release checklist records the reset and the API key restriction.
+The basemap uses OpenFreeMap vector tiles (Liberty/Dark) with no API key or
+billing account. The release checklist records the QA state and API key
+restriction.

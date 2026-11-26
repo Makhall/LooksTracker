@@ -66,8 +66,6 @@ class LiveMapViewModel(
   private val myUid = auth.currentUser?.uid
   private val listeners = mutableMapOf<String, Pair<DatabaseReference, ValueEventListener>>()
   private val retryAfter = mutableMapOf<String, Long>()
-  private var ringAckRef: DatabaseReference? = null
-  private var ringAckListener: ValueEventListener? = null
   private var baseMembers: List<CircleMember> = emptyList()
   private val live = mutableMapOf<String, LiveLocation?>()
 
@@ -256,24 +254,6 @@ class LiveMapViewModel(
     }
   }
 
-  fun ring(targetUid: String) {
-    viewModelScope.launch {
-      _state.update { it.copy(busy = true, error = null, message = null) }
-      try {
-        val result = worker.ring(circleId, targetUid)
-        _state.update {
-          it.copy(
-            busy = false,
-            message = "Ring requested (sent to ${result.sent} device(s)).",
-          )
-        }
-        listenForRingAck(targetUid, result.commandId)
-      } catch (t: Throwable) {
-        _state.update { it.copy(busy = false, error = actionError(t)) }
-      }
-    }
-  }
-
   fun sendSos() {
     val self = _state.value.members.firstOrNull { it.isSelf }?.location
     if (self == null) {
@@ -313,30 +293,9 @@ class LiveMapViewModel(
     }
   }
 
-  private fun listenForRingAck(targetUid: String, commandId: String) {
-    ringAckRef?.let { ref ->
-      ringAckListener?.let { listener -> ref.removeEventListener(listener) }
-    }
-    val ref = db.getReference("commandAcks/$targetUid/$commandId")
-    val listener = object : ValueEventListener {
-      override fun onDataChange(snapshot: DataSnapshot) {
-        val state = snapshot.child("state").getValue(String::class.java) ?: return
-        _state.update { it.copy(message = "Ring: $state") }
-      }
-
-      override fun onCancelled(error: DatabaseError) = Unit
-    }
-    ref.addValueEventListener(listener)
-    ringAckRef = ref
-    ringAckListener = listener
-  }
-
   private fun actionError(t: Throwable): String = when (t) {
     is WorkerException -> when (t.code) {
-      "cooldown" -> "Please wait a minute before trying again."
-      "target_not_member" -> "That person is no longer in this circle."
       "not_member" -> "You are no longer a member of this circle."
-      "cannot_ring_self" -> "You cannot ring yourself."
       else -> "Request failed (${t.code})."
     }
     else -> t.localizedMessage ?: "Request failed."
@@ -349,9 +308,6 @@ class LiveMapViewModel(
   override fun onCleared() {
     listeners.values.forEach { (ref, listener) -> ref.removeEventListener(listener) }
     listeners.clear()
-    ringAckRef?.let { ref ->
-      ringAckListener?.let { listener -> ref.removeEventListener(listener) }
-    }
     super.onCleared()
   }
 

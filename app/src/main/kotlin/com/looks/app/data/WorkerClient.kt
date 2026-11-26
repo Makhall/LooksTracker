@@ -72,8 +72,7 @@ data class SosResult(
 @Serializable
 private data class NameRequest(val name: String)
 
-@Serializable
-private data class InviteRequest(val maxUses: Int, val expiresHours: Int)
+
 
 @Serializable
 private data class CodeRequest(val code: String)
@@ -135,17 +134,10 @@ class WorkerClient(
       post("/v1/circles", json.encodeToString(NameRequest.serializer(), NameRequest(name))),
     )
 
-  suspend fun createInvite(
-    circleId: String,
-    maxUses: Int = 5,
-    expiresHours: Int = 24,
-  ): InviteCreated =
+  suspend fun createInvite(circleId: String): InviteCreated =
     json.decodeFromString(
       InviteCreated.serializer(),
-      post(
-        "/v1/circles/$circleId/invites",
-        json.encodeToString(InviteRequest.serializer(), InviteRequest(maxUses, expiresHours)),
-      ),
+      post("/v1/circles/$circleId/invites", "{}"),
     )
 
   suspend fun redeem(code: String): RedeemResult =

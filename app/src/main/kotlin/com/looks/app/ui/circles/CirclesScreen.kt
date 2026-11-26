@@ -51,7 +51,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.data.CircleMember
@@ -166,9 +169,11 @@ fun CirclesScreen(
   if (showJoin) {
     TextInputDialog(
       title = "Join a circle",
-      label = "Invite code",
+      label = "6-digit PIN",
       confirm = "Join and share",
       disclosure = "Joining turns on live location and history sharing, and lets members ring your phone. You can leave at any time.",
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      digitsOnly = true,
       onDismiss = { showJoin = false },
       onConfirm = { code ->
         showJoin = false
@@ -211,7 +216,7 @@ private fun CircleList(
         Text("No circles yet", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-          "Create a family circle or join one with an invite code.",
+          "Create a family circle or join one with a 6-digit PIN.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -236,7 +241,7 @@ private fun CircleList(
         enabled = !state.busy,
       )
       LooksButton(
-        text = "Join with code",
+        text = "Join with PIN",
         onClick = onJoin,
         modifier = Modifier.weight(1f),
         variant = LooksButtonVariant.Outlined,
@@ -322,24 +327,25 @@ private fun CircleDetail(
 
     if (invite != null) {
       LooksCard(modifier = Modifier.fillMaxWidth()) {
-        LooksSectionLabel("Invite code")
+        LooksSectionLabel("Invite PIN")
         Spacer(Modifier.height(4.dp))
         Text(
-          text = invite.code,
+          text = invite.code.chunked(3).joinToString(" "),
           fontFamily = FontFamily.Monospace,
-          style = MaterialTheme.typography.headlineSmall,
+          style = MaterialTheme.typography.headlineMedium,
           fontWeight = FontWeight.SemiBold,
+          letterSpacing = 3.sp,
         )
         Spacer(Modifier.height(2.dp))
         Text(
-          text = "Expires ${formatExpiry(invite.expiresAt)} · up to ${invite.maxUses} uses",
+          text = "Expires ${formatExpiry(invite.expiresAt)} · single use",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           LooksButton(
-            text = "Copy code",
+            text = "Copy PIN",
             onClick = { clipboard.setText(AnnotatedString(invite.code)) },
             modifier = Modifier.weight(1f),
             variant = LooksButtonVariant.Outlined,
@@ -356,7 +362,7 @@ private fun CircleDetail(
 
     if (circle.isOwner && invite == null) {
       LooksButton(
-        text = "Create invite code",
+        text = "Create invite PIN",
         onClick = onInvite,
         modifier = Modifier.fillMaxWidth(),
         variant = LooksButtonVariant.Outlined,
@@ -583,6 +589,8 @@ private fun TextInputDialog(
   label: String,
   confirm: String,
   disclosure: String,
+  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+  digitsOnly: Boolean = false,
   onDismiss: () -> Unit,
   onConfirm: (String) -> Unit,
 ) {
@@ -599,8 +607,11 @@ private fun TextInputDialog(
         )
         LooksTextField(
           value = value,
-          onValueChange = { value = it },
+          onValueChange = {
+            value = if (digitsOnly) it.filter(Char::isDigit).take(6) else it
+          },
           label = label,
+          keyboardOptions = keyboardOptions,
         )
       }
     },

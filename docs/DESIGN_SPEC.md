@@ -34,7 +34,7 @@ declaration and Android 14 full-screen-intent review.
 | Motion | **Subtle Material** |
 | Hover | **Phones first**; hover only when a pointer is present |
 | Navigation | **Bottom nav: Map, Circles, Alerts, Settings** |
-| Map | **Dark-filtered OSM raster** |
+| Map | **OpenFreeMap vector**, light/dark follows app theme, no key/billing |
 | Sharing | **Always on after joining**; blocking join consent; no per-circle toggle |
 | Ringing | **Always on**; DND access requested; alarm stream; best effort |
 | Ring UI | **Full-screen incoming ring**; notification fallback |
@@ -258,23 +258,30 @@ and that the app is not an emergency service.
 
 No sharing toggle. Joining a circle is the consent action; the map only shows
 the current state, cadence and audience. Temporary sharing and history toggles
-are removed. Tapping a member card opens Member detail.
+are removed. Tapping a member card opens Member detail; the card itself has no
+Ring action, because Ring lives in Member detail. The recenter control is a
+white Google-Maps-style circle with a blue crosshair.
+
+The basemap is OpenFreeMap's free vector service: Liberty in light mode and
+Dark in dark mode, following the app theme. No API key or billing account is
+used. Attribution is shown on the map and in History.
 
 ### Circles
 
 Circle cards with name, role, member avatars and an always-sharing status line;
 create and join actions; a persistent consent note explains that joining turns
 on live location and history and allows ringing. Join opens a blocking consent
-dialog before the code is submitted. Detail keeps members, places, invite, live
-map and history; tapping a member opens Member detail.
+dialog before the PIN is submitted. Detail keeps members, places, invite PIN,
+live map and history; tapping a member opens Member detail.
 
 ### Circle detail
 
 Back bar “Circle”; hero with circle name, owner/member role and member/place/
 invite counts; Live map and History actions; member list with role, live age and
 chevron to Member detail; collapsible places list (default expanded) with count
-and chevron, radius and address, Add opens Place add/edit; invite code card with
-Copy; owner-only Leave circle with the remove-members-first rule. No bottom
+and chevron, radius and address, Add opens Place add/edit; invite PIN card with
+Copy, ten-minute expiry and single use; owner-only Leave circle with the
+remove-members-first rule. No bottom
 navigation on this pushed screen.
 
 ### Place add/edit
@@ -329,11 +336,12 @@ notification instead when full-screen intents are restricted.
 ### Consent & permissions
 
 Target: post-sign-in / first-join setup with hero, consent summary, permission
-rows for Location, Background location, Notifications and Do Not Disturb access,
-progress, and Continue gated on required grants. Permissions cannot be granted
-silently. Implemented: the dedicated `PermissionsScreen` opens after the first
-create/join and from Settings; background location and DND open their system
-screens, and Continue requires all four grants.
+steps for Location, Notifications and Do Not Disturb access, progress, and
+Continue gated on required grants. Permissions cannot be granted silently.
+Implemented: the dedicated `PermissionsScreen` opens after the first create/join
+and from Settings. One Location row opens App settings with the instruction
+Permissions → Location → Allow all the time; it only shows Granted when both
+foreground and background are present. Continue requires all three steps.
 
 ### Alerts
 
@@ -386,16 +394,14 @@ history; show history) is removed.
 
 ## 10. Map appearance
 
-OSM raster tiles are light; a premium dark UI needs a treatment. Options:
-
-- **A (selected for v1)**: OSM raster with a dark filter
-  (`raster-brightness-max ≈ 0.55`, contrast +0.15, saturation −0.35) and dark
-  map chrome. No new provider; test label legibility.
-- **B**: a free dark vector style from a new provider/key; better visuals, new
-  dependency and terms to review.
-- **C**: keep the light map with dark chrome; safest, least premium.
+Implemented with **OpenFreeMap** public vector styles: Liberty in light mode
+and Dark in dark mode, following the app theme. No API key, registration,
+billing account or paid tiles. Attribution is shown on the live map and in
+History. If the public service is unavailable, the map chrome, member and place
+overlays remain, but base tiles need network access.
 
 Overlays: members cyan/green, accuracy primary 12%, places amber 10%, SOS error.
+The recenter button is a white circle with a blue crosshair and no follow mode.
 
 ## 11. Accessibility
 

@@ -137,9 +137,10 @@ class CirclesViewModel(
   }
 
   fun joinCircle(code: String) {
-    if (code.isBlank()) return showError("Enter an invite code.")
+    val pin = code.filter(Char::isDigit)
+    if (pin.length != 6) return showError("Enter the 6-digit PIN.")
     perform {
-      val result = repository.redeem(code.trim())
+      val result = repository.redeem(pin)
       runCatching {
         sharePrefsRepository.updatePrefs(
           circleId = result.circleId,
@@ -228,15 +229,16 @@ class CirclesViewModel(
 internal fun messageFor(t: Throwable): String = when (t) {
   is WorkerException -> when (t.code) {
     "not_member", "not_owner" -> "Only the circle owner can do that."
-    "invite_not_found" -> "That invite code is not valid."
-    "invite_expired" -> "That invite has expired."
-    "invite_used" -> "That invite has reached its usage limit."
-    "invite_revoked" -> "That invite was revoked."
-    "invite_conflict" -> "That invite could not be used. Ask for a new code."
+    "rate_limited" -> "Too many attempts. Try again in 10 minutes."
+    "invite_not_found" -> "That PIN is not valid."
+    "invite_expired" -> "That PIN has expired. Ask for a new one."
+    "invite_used" -> "That PIN has already been used."
+    "invite_revoked" -> "That PIN was replaced. Ask for a new one."
+    "invite_conflict" -> "That PIN could not be used. Ask for a new one."
     "owner_transfer_required" -> "As owner, remove the other members before leaving."
     "circle_unavailable" -> "This circle is no longer available."
     "unauthorized" -> "Session expired. Sign in again."
-    "invalid_code" -> "That invite code is not valid."
+    "invalid_code" -> "Enter the 6-digit PIN."
     "invalid_name" -> "Enter a circle name (1-60 characters)."
     else -> "Request failed (${t.code})."
   }

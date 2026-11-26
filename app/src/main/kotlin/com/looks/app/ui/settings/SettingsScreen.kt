@@ -77,6 +77,18 @@ fun SettingsScreen(
   var dndGranted by remember {
     mutableStateOf(notificationManager.isNotificationPolicyAccessGranted)
   }
+  var locationGranted by remember {
+    mutableStateOf(
+      ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(
+          context,
+          Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED,
+    )
+  }
   var backgroundLocationGranted by remember {
     mutableStateOf(
       ContextCompat.checkSelfPermission(
@@ -87,11 +99,20 @@ fun SettingsScreen(
   }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
     dndGranted = notificationManager.isNotificationPolicyAccessGranted
+    locationGranted = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED ||
+      ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED
     backgroundLocationGranted = ContextCompat.checkSelfPermission(
       context,
       Manifest.permission.ACCESS_BACKGROUND_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED
   }
+  val locationAllTheTime = locationGranted && backgroundLocationGranted
   val launchGoogle = rememberGoogleIdTokenLauncher(
     onToken = onGoogleToken,
     onError = onGoogleError,
@@ -216,19 +237,19 @@ fun SettingsScreen(
       LooksSectionLabel("Permissions")
       LooksCard {
         LooksStatusRow(
-          title = "Background location",
-          subtitle = "Keeps live sharing on when the screen is off.",
+          title = "Location access",
+          subtitle = "Allow all the time so live sharing keeps working.",
         ) {
           LooksStatusPill(
-            text = if (backgroundLocationGranted) "Granted" else "Action needed",
-            tone = if (backgroundLocationGranted) {
+            text = if (locationAllTheTime) "All the time" else "Action needed",
+            tone = if (locationAllTheTime) {
               LooksStatusTone.Positive
             } else {
               LooksStatusTone.Warning
             },
           )
         }
-        if (!backgroundLocationGranted) {
+        if (!locationAllTheTime) {
           Spacer(Modifier.height(8.dp))
           LooksButton(
             text = "Open app settings",

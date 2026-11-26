@@ -68,11 +68,7 @@ class CirclesRepository(
 
   suspend fun createCircle(name: String): CircleCreated = worker.createCircle(name)
 
-  suspend fun createInvite(
-    circleId: String,
-    maxUses: Int = 5,
-    expiresHours: Int = 24,
-  ): InviteCreated = worker.createInvite(circleId, maxUses, expiresHours)
+  suspend fun createInvite(circleId: String): InviteCreated = worker.createInvite(circleId)
 
   suspend fun redeem(code: String): RedeemResult = worker.redeem(code)
 

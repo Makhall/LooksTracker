@@ -233,7 +233,7 @@ private fun CircleCardPreview() {
           initials = listOf("C", "D"),
         )
         LooksButton("Create circle", {}, Modifier.fillMaxWidth())
-        LooksButton("Join with code", {}, Modifier.fillMaxWidth(), variant = LooksButtonVariant.Outlined)
+        LooksButton("Join with PIN", {}, Modifier.fillMaxWidth(), variant = LooksButtonVariant.Outlined)
         LooksCard {
           Text("Sharing is always on", style = MaterialTheme.typography.titleSmall)
           Spacer(Modifier.height(4.dp))
@@ -676,7 +676,7 @@ private fun CircleDetailPreview() {  LooksTheme(LooksThemeMode.Light) {
           }
         }
         LooksCard {
-          Text("INVITE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text("INVITE PIN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           Text(
             "K7F2Q9",
             style = MaterialTheme.typography.titleLarge.copy(
