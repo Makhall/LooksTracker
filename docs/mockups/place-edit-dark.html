@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=360, initial-scale=1">
+  <title>Looks — Add place (dark)</title>
+  <link rel="stylesheet" href="mockups.css">
+</head>
+<body class="dark">
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="icons">
+      <svg width="14" height="10" viewBox="0 0 14 10"><rect x="0" y="6" width="2" height="4" rx="1" fill="currentColor"/><rect x="4" y="4" width="2" height="6" rx="1" fill="currentColor"/><rect x="8" y="2" width="2" height="8" rx="1" fill="currentColor"/><rect x="12" y="0" width="2" height="10" rx="1" fill="currentColor"/></svg>
+      <svg width="14" height="10" viewBox="0 0 14 10"><path d="M1 3.5a8 8 0 0 1 12 0M3.5 6a5 5 0 0 1 7 0" stroke="currentColor" fill="none" stroke-width="1.3" stroke-linecap="round"/><circle cx="7" cy="8.6" r="1" fill="currentColor"/></svg>
+      <svg width="18" height="10" viewBox="0 0 18 10"><rect x="0.5" y="1.5" width="14" height="7" rx="2" stroke="currentColor" fill="none"/><rect x="2" y="3" width="10" height="4" rx="1" fill="currentColor"/><rect x="15.5" y="3.5" width="2" height="3" rx="1" fill="currentColor"/></svg>
+    </span>
+  </div>
+
+  <main class="form-main">
+    <div class="form-topbar">
+      <span class="back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 18-6-6 6-6"/></svg>
+      </span>
+      <h1>Edit place</h1>
+    </div>
+
+    <div class="form-map">
+      <div class="map"></div>
+      <div class="road" style="top:84px;left:-150px"></div>
+      <div class="road secondary" style="top:-28px;left:196px"></div>
+      <div class="park" style="top:12px;left:222px;width:84px;height:54px"></div>
+      <div class="map-label" style="top:16px;left:14px">Jalan Karya Barat</div>
+      <div class="map-label" style="top:142px;left:18px">Jalan Daan Mogot</div>
+      <div class="form-radius"></div>
+      <div class="form-pin">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      </div>
+      <div class="map-hint">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>
+        Drag map to adjust
+      </div>
+    </div>
+
+    <div class="location-summary">
+      <span class="icon">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      </span>
+      <div>
+        <div class="t">Jl. Karya Barat No. 12</div>
+        <div class="s">Jakarta</div>
+        <div class="coord">−6.1754, 106.8272</div>
+      </div>
+    </div>
+
+    <label class="field place-field">
+      <span class="lbl">Place name</span>
+      <input value="Home" readonly>
+    </label>
+
+    <div class="radius-card">
+      <div class="radius-top">
+        <span class="label">Radius</span>
+        <span class="value">120 m</span>
+      </div>
+      <div class="slider">
+        <div class="fill"></div>
+        <div class="thumb"></div>
+      </div>
+      <div class="slider-labels"><span>50 m</span><span>1 km</span></div>
+    </div>
+
+    <section class="settings-card">
+      <div class="row">
+        <div class="grow">
+          <div class="title">Alert on arrive</div>
+          <div class="sub">Sent immediately</div>
+        </div>
+        <span class="status-pill ok">On</span>
+      </div>
+      <div class="row">
+        <div class="grow">
+          <div class="title">Alert on leave</div>
+          <div class="sub">Sent immediately</div>
+        </div>
+        <span class="status-pill ok">On</span>
+      </div>
+    </section>
+    <p class="settings-note" style="padding-bottom:6px">Alerts are sent immediately and can't be turned off.</p>
+
+    <button class="btn primary save-place">Save changes</button>
+    <p class="form-note">Alerts use the circle's shared location and the radius above.</p>
+    <button class="delete-place">Delete place</button>
+  </main>
+</body>
+</html>

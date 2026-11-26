@@ -1,0 +1,471 @@
+# Looks UI reconstruction — Material 3 design spec (draft for approval)
+
+**Version 0.2 · 2026-11-26**
+
+Scope: visual reconstruction plus the agreed sharing, ringing, place-alert and
+history consent model. The forced sharing/ringing/place-alert/history decisions
+require repository, tracking, notification and rules changes; this spec defines
+the UI, consent copy and limits. No implementation starts until the revised
+mockups are approved.
+
+Status: the visual gate is approved. Phase 1 (Inter, theme, tokens, components
+and Compose previews) is implemented; screen behavior, permissions and forced
+alerts are not.
+
+## 1. Decisions taken
+
+| Area | Decision |
+|---|---|
+| Direction | **Premium dark-first** |
+| Typeface | **Inter**, bundled offline (OFL) |
+| Color | **Material You dynamic color**, brand fallback; **default follows system** |
+| Surfaces | **Filled tonal cards, 20 dp, no shadows** |
+| Motion | **Subtle Material** |
+| Hover | **Phones first**; hover only when a pointer is present |
+| Navigation | **Bottom nav: Map, Circles, Alerts, Settings** |
+| Map | **Dark-filtered OSM raster** |
+| Sharing | **Always on after joining**; blocking join consent; no per-circle toggle |
+| Ringing | **Always on**; DND access requested; alarm stream; best effort |
+| Ring UI | **Full-screen incoming ring**; notification fallback |
+| Place alerts | **Always on, immediate**; no dwell or per-place toggles |
+| Permissions | **Explicit system prompts**; no silent grant |
+| History | **Always shared in circles**; no user delete controls; 7-day auto-expiry |
+| Addresses | **Device Geocoder** when online; place names/coordinates fallback |
+| Process | **Spec + visual mockups first**, then implementation |
+
+## 2. Principles
+
+1. Calm, private, glanceable. The map and sharing state are the hero.
+2. Depth comes from tonal surfaces and hairline borders, not shadows.
+3. One luminous accent; color is used for state, not decoration.
+4. Large touch targets and clear hierarchy at a glance.
+5. Motion explains state changes and never loops for decoration.
+6. Consent is explicit: joining a circle discloses always-on location, history
+   and ringing; current state and platform limits stay visible.
+
+## 3. Theme, dark-first and dynamic color
+
+Modes (Settings → Appearance):
+
+- **System** (default) — brand palette follows the OS light/dark setting.
+- **Dark** — fixed premium brand dark palette.
+- **Light** — fixed light fallback palette.
+- **Dynamic** — Material You on Android 12+; follows system light/dark;
+  falls back to the brand palette when unavailable.
+
+Dynamic color is never forced; the brand palette is the default identity.
+
+### Brand dark scheme (M3 roles)
+
+| Role | Value |
+|---|---|
+| primary | `#A8C7FA` |
+| onPrimary | `#00315B` |
+| primaryContainer | `#0E4A8A` |
+| onPrimaryContainer | `#D6E3FF` |
+| secondary | `#BFC6DC` |
+| onSecondary | `#293042` |
+| secondaryContainer | `#3F4759` |
+| tertiary | `#D0BCFF` |
+| onTertiary | `#3C0091` |
+| background | `#0B0F14` |
+| onBackground | `#E6EAF0` |
+| surface | `#0F141A` |
+| onSurface | `#E6EAF0` |
+| surfaceVariant | `#2A313B` |
+| onSurfaceVariant | `#AEB6C4` |
+| surfaceContainerLowest | `#080B0F` |
+| surfaceContainerLow | `#121820` |
+| surfaceContainer | `#161D26` |
+| surfaceContainerHigh | `#1C2530` |
+| surfaceContainerHighest | `#222C38` |
+| outline | `#6E7887` |
+| outlineVariant | `#3A4350` |
+| error | `#FFB4AB` |
+| onError | `#690005` |
+| errorContainer | `#93000A` |
+| onErrorContainer | `#FFDAD6` |
+
+Light fallback: primary `#0B57D0`, background `#F8F9FC`, surface `#FFFFFF`,
+surfaceContainer `#F0F3F8`, onSurface `#171C22`, outline `#717784`,
+error `#BA1A1A`, with matching M3 roles.
+
+Contrast: body text ≥ 4.5:1, large text/UI ≥ 3:1. Verify every pair.
+
+## 4. Typography — Inter
+
+Bundle static Inter 400/500/600/700 with the OFL license; no downloadable fonts
+(works offline). Use tabular figures (`tnum`) for distances, battery, accuracy,
+counts and timestamps.
+
+| M3 role | Size / line | Weight | Tracking |
+|---|---|---|---|
+| displayLarge | 57 / 64 | 400 | -0.25 |
+| displayMedium | 45 / 52 | 400 | 0 |
+| displaySmall | 36 / 44 | 400 | 0 |
+| headlineLarge | 32 / 40 | 600 | -0.2 |
+| headlineMedium | 28 / 36 | 600 | -0.2 |
+| headlineSmall | 24 / 32 | 600 | 0 |
+| titleLarge | 22 / 28 | 600 | 0 |
+| titleMedium | 16 / 24 | 500 | 0.15 |
+| titleSmall | 14 / 20 | 500 | 0.1 |
+| bodyLarge | 16 / 24 | 400 | 0.5 |
+| bodyMedium | 14 / 20 | 400 | 0.25 |
+| bodySmall | 12 / 16 | 400 | 0.4 |
+| labelLarge | 14 / 20 | 500 | 0.1 |
+| labelMedium | 12 / 16 | 500 | 0.5 |
+| labelSmall | 11 / 16 | 500 | 0.5 |
+
+Dynamic type: sp throughout; tested at 200%.
+
+## 5. Shape, elevation, spacing
+
+- Shape scale: extraSmall 6, small 10, medium 14, large **20**, extraLarge 28,
+  full 50%.
+- Cards 20 dp; dialogs 28 dp; bottom sheets 28 dp top; text fields 16 dp;
+  buttons 16 dp.
+- No shadows. Floating surfaces use `surfaceContainerHigh` plus a 1 dp
+  `outlineVariant` border at 60%.
+- Spacing on a 4 dp grid: screen 20, section 24, card 20, gaps 8/12/16,
+  touch target 48 dp minimum.
+
+## 6. Components
+
+- **Top app bar**: 56 dp, transparent over map, tonal elsewhere; titleLarge;
+  back/action icons 24 dp; large title on scroll where useful.
+- **Cards**: filled tonal `surfaceContainer`; 20 dp; 20 dp padding; titleMedium
+  + bodyMedium; interactive cards press-scale 0.985, hover tonal overlay 6%,
+  focus 2 dp primary ring.
+- **Buttons**: filled 52 dp/16 dp; tonal; outlined; text. labelLarge 600;
+  loading spinner replaces the label; disabled 38%.
+- **Text fields**: filled `surfaceContainerHigh`; 16 dp; 1 dp primary border on
+  focus; error + supporting text; password show/hide.
+- **Chips**: 32 dp, 12 dp radius; selected primaryContainer.
+- **Dialogs**: 28 dp, `surfaceContainerHigh`; titleLarge; bodyMedium; text
+  actions; scrim 40%. Join consent is blocking and scrolls at 200% font scale.
+- **Bottom sheets**: 28 dp top, drag handle, `surfaceContainerHigh`.
+- **Switch**: M3; only for reversible preferences. Never used for location,
+  history visibility or ringing, which are fixed by circle membership.
+- **Status row**: title + supporting text + non-interactive status pill; used
+  for forced sharing, ringing/DND access and retention.
+- **Status grid**: 2×2 tonal cells with hairline dividers; labelSmall uppercase,
+  titleMedium tabular values; used for battery, accuracy, motion and age.
+- **Expandable section**: header with label, count and chevron; 48 dp target;
+  expanded by default; 250 ms height/fade, chevron rotates; state persists for
+  the session. Used for Member detail recent activity and Circle detail places.
+- **Permission row**: icon, title, supporting text and a Granted/Allow state;
+  60 dp row, 48 dp target; status is never color-only.
+- **Snackbar**: inverseSurface, 16 dp, labelLarge.
+- **Skeleton**: `surfaceContainerHigh` shimmer 1200 ms for lists and map cards.
+- **Empty state**: tonal icon circle, titleMedium, bodySmall, one action.
+- **Avatars**: 40/32/24 dp initials on primaryContainer; optional online dot.
+- **Badges**: 12 dp pill, labelSmall; low battery uses errorContainer.
+- **Map overlays**: floating cards 20 dp + hairline border, 12 dp margins;
+  non-interactive sharing-status pill; member carousel; SOS FAB 56 dp
+  errorContainer; recenter FAB.
+- **Bottom navigation**: 80 dp, `surfaceContainer`, 3–4 items, active
+  pill primaryContainer, animated indicator, labels labelMedium.
+- **Alert rows**: event icon, title, relative time, unread dot.
+
+## 7. Motion — subtle
+
+- Durations: short 150 ms, medium 250 ms, long 350 ms; emphasized easing.
+- Screen transitions: fade-through 220 ms; detail push shared-axis X 300 ms.
+- Cards: press scale 0.985 spring; hover overlay 80 ms; focus ring 120 ms.
+- `AnimatedContent` for sharing status, auth mode, member cards.
+- `AnimatedVisibility` for banners/dialogs (fade + 0.96 scale).
+- Expandable sections: 250 ms height + fade; chevron rotates 200 ms; reduced
+  motion fades only.
+- First-load lists: 30 ms stagger, fade + 8 dp slide, once.
+- SOS pulse: two cycles then static.
+- Incoming ring: two pulse cycles, then static; reduced motion stays static.
+- Reduced motion: respect animator scale/accessibility; fades only.
+
+## 8. Hover, press, focus
+
+- Phones: ripple + press scale + focus ring; no hover.
+- Pointer (tablet/Chromebook/DeX): `Modifier.hoverable`, tonal overlay 6%,
+  hand pointer on clickable, focus ring 2 dp primary.
+- Map: hover only on map controls/markers; map gestures unchanged.
+
+## 9. Screens
+
+### Auth
+
+```
+┌────────────────────────────┐
+│  Looks                     │
+│  Private family location   │
+│                            │
+│  ┌──────────────────────┐  │
+│  │ Sign in              │  │
+│  │ [Email             ] │  │
+│  │ [Password        👁] │  │
+│  │ [ Sign in          ] │  │
+│  │ New here? Create     │  │
+│  └──────────────────────┘  │
+│  [ Continue with Google  ] │
+│  Not an emergency service  │
+└────────────────────────────┘
+```
+
+Footer discloses that joining a circle turns on location and history sharing,
+and that the app is not an emergency service.
+
+### Map (home for the selected circle)
+
+```
+┌────────────────────────────┐
+│ [Circle ▾]     [● Live 30s]│
+│ ● Sharing always on         │
+│   Location + history        │
+│                            │
+│         MAP + markers      │
+│         + accuracy         │
+│         + places           │
+│                     [SOS]  │
+│                     [◎]    │
+│  ┌ member carousel ─────┐  │
+│  │ [A 12s ±10m 55%] ... │  │
+│  └──────────────────────┘  │
+│  Map   Circles  Alerts  ⚙  │
+└────────────────────────────┘
+```
+
+No sharing toggle. Joining a circle is the consent action; the map only shows
+the current state, cadence and audience. Temporary sharing and history toggles
+are removed. Tapping a member card opens Member detail.
+
+### Circles
+
+Circle cards with name, role, member avatars and an always-sharing status line;
+create and join actions; a persistent consent note explains that joining turns
+on live location and history and allows ringing. Join opens a blocking consent
+dialog before the code is submitted. Detail keeps members, places, invite, live
+map and history; tapping a member opens Member detail.
+
+### Circle detail
+
+Back bar “Circle”; hero with circle name, owner/member role and member/place/
+invite counts; Live map and History actions; member list with role, live age and
+chevron to Member detail; collapsible places list (default expanded) with count
+and chevron, radius and address, Add opens Place add/edit; invite code card with
+Copy; owner-only Leave circle with the remove-members-first rule. No bottom
+navigation on this pushed screen.
+
+### Place add/edit
+
+Full-screen form with a dark map preview, center pin, radius circle and
+“drag map to adjust”; address and coordinates; name field; radius slider
+(50 m–1 km); arrive/leave alerts always on and sent immediately; no dwell or
+alert toggles; Save. Shown in edit mode with Delete place; add mode uses the same
+layout without Delete. Place alerts are forced, not reversible.
+
+### Member detail
+
+```
+┌────────────────────────────┐
+│ ‹  Family                   │
+│  ┌ [B] Budi        Member ┐ │
+│  │     ● Live · 40 s ago  │ │
+│  └────────────────────────┘ │
+│  ┌ map + accuracy ────────┐ │
+│  │        [B]             │ │
+│  │ ⌂ At Home              │ │
+│  │ Jl. Karya Barat No. 12 │ │
+│  │ −6.1754, 106.8272 [Map]│ │
+│  └────────────────────────┘ │
+│  Battery 95%  │ Accuracy   │
+│  Motion        │ Updated    │
+│  Last alert · Arrived Home  │
+│  RECENT ACTIVITY  2 events ⌃│
+│  Arrived at Home    2 min   │
+│  Left Work           1 h    │
+│  [ Ring phone ] [ History ] │
+│  Remove from circle         │
+└────────────────────────────┘
+```
+
+Hero with avatar, name, role and live age; 100 dp map preview with accuracy
+circle; current address and coordinates; `Open in Maps` opens the device map
+(`geo:` intent) centered on the coordinates; 2×2 status grid (battery/charging,
+accuracy, motion, updated); last alert; collapsible recent activity (two events,
+expanded by default); Ring phone and History actions; owner-only Remove from
+circle with confirmation. No sharing toggles or always-shared card. If the member
+stops reporting, show the last known state and age; if the device Geocoder has no
+address, show the saved place name and coordinates. At 200% type the screen
+scrolls; the address wraps and the map stays 100 dp.
+
+### Incoming ring
+
+Full-screen dark ring state: “Incoming ring”, family context, avatar with two
+subtle pulse rings, sender name, “is ringing your phone”, chips for Up to 20 s /
+Alarm stream / DND access, primary Stop ring, secondary Open map. No call UI;
+this is a remote ring, not a call. Stops automatically after 20 s. Android may
+show a notification instead when full-screen intents are restricted.
+
+### Consent & permissions
+
+Post-sign-in / first-join setup: hero, consent summary (location, history and
+ringing stay on while a member), permission rows for Location, Background
+location, Notifications and Do Not Disturb access, “2 of 4” progress, Continue
+disabled until required permissions are granted, and a note that Android
+controls the grants. Permissions cannot be granted silently.
+
+### Alerts
+
+```
+┌────────────────────────────┐
+│ Alerts                     │
+│ Today                      │
+│ ● p2.phone.b arrived Home   │
+│   2 min ago                │
+│ ● SOS acknowledged         │
+│   10 min ago               │
+│ Yesterday                  │
+│ ● p2.phone.a left Work     │
+│                            │
+│  Map  Circles  Alerts  ⚙  │
+└────────────────────────────┘
+```
+
+Read-only events from RTDB (member-readable); tap opens the related circle or
+map. Unread dot until viewed on device.
+
+### History
+
+Member chips, 7-day rail, stats, rounded polyline map, then an address timeline:
+time, place label, resolved street address, and stop/drive meta. Addresses come
+from the device Geocoder when online; fall back to saved place names and
+coordinates. No delete-day control; samples expire after 7 days. Disclose that
+the line is a straight-line GPS trace, not road distance.
+
+### Settings
+
+Account, ringing (always on, DND access status, alarm stream), appearance
+(System/Dark/Light/Dynamic), read-only privacy status (sharing in circles,
+7-day retention), sign out. No ringing opt-in toggle, no per-circle history
+toggle and no clear-history action. DND access is requested when joining the
+first circle and can be reopened from Settings; if declined or later revoked,
+the row shows “Not granted” with a Grant action that opens system DND settings
+and ringing remains best effort.
+
+### Dialogs
+
+Join consent (blocking; live location, history, ringing, limits), ring
+confirmation, remove-member confirmation, delete-place confirmation, SOS
+confirmation. The old sharing-options dialog (15 min / 1 hour / Stop; record
+history; show history) is removed.
+
+## 10. Map appearance
+
+OSM raster tiles are light; a premium dark UI needs a treatment. Options:
+
+- **A (selected for v1)**: OSM raster with a dark filter
+  (`raster-brightness-max ≈ 0.55`, contrast +0.15, saturation −0.35) and dark
+  map chrome. No new provider; test label legibility.
+- **B**: a free dark vector style from a new provider/key; better visuals, new
+  dependency and terms to review.
+- **C**: keep the light map with dark chrome; safest, least premium.
+
+Overlays: members cyan/green, accuracy primary 12%, places amber 10%, SOS error.
+
+## 11. Accessibility
+
+Contrast AA; 48 dp targets; content descriptions; TalkBack labels; font scale
+200%; focus order; reduced motion; never color-only status (icon + text);
+expand/collapse state and item count announced; permission state and incoming
+ring sender announced; full-screen ring has a notification fallback.
+
+## 12. Implementation phases
+
+1. **Design system**: Inter assets + license, Color/Type/Shape/Theme, tokens,
+   core components, previews for Auth, Map overlay, Circle card and Member
+   detail.
+2. **Shell**: bottom navigation, appearance setting, theme plumbing.
+3. **Screens**: Auth, Map, Circles/detail, Member detail, Place add/edit,
+   Incoming ring, Consent & permissions, History, Settings, dialogs.
+4. **Consent behavior**: forced self-sharing, permission setup (background
+   location, notifications, DND access), full-screen incoming ring, forced
+   immediate place alerts, always-on circle history, 7-day retention. Requires
+   repository, tracking, notification, rules, manifest and privacy-copy changes;
+   separate review.
+5. **Polish/QA**: motion, hover/focus, dark/light/dynamic, large font,
+   screenshots and both-phone review.
+
+Phases 1–3 are UI-only. Phase 4 changes behavior and must not be folded into the
+visual reconstruction without its own review. No Firebase schema or Worker
+change is approved by this spec.
+
+## 13. Resolved decisions
+
+1. **Navigation shell**: Map / Circles / Alerts / Settings bottom navigation.
+2. **Alerts screen**: in-app events feed included.
+3. **Map appearance**: dark-filtered OSM raster (option A).
+4. **Theme default**: follows the system with the brand palette; Dark, Light and
+   Dynamic are explicit overrides.
+5. **Inter weights**: 400/500/600/700 static.
+6. **Circles**: each member auto-shares their own location and history after a
+   blocking join consent; no per-circle toggle. Owners cannot force another
+   phone to report.
+7. **Ringing**: always on after join; request Do Not Disturb access and use the
+   alarm stream. Best effort only.
+8. **History**: always shared with circle members; no user delete controls;
+   automatic 7-day expiry.
+9. **Addresses**: device Geocoder when online; fall back to saved place names
+   and coordinates.
+10. **Member detail**: live status, address/coordinates, device-map action,
+    2×2 health grid, last alert, collapsible recent activity, Ring phone,
+    History and owner-only remove. Dark/light and expanded/collapsed shown.
+11. **Circle detail**: members, collapsible places, invite code, live
+    map/history and the owner remove-members-before-leaving rule.
+12. **Place add/edit**: map pin/radius, name, forced immediate arrive/leave
+    alerts, save; edit mode adds delete. No dwell or alert toggles.
+13. **Incoming ring**: full-screen ring with Stop ring and Open map; 20 s
+    maximum; best effort under DND/alarm-volume limits.
+14. **Consent & permissions**: explicit setup for location, background location,
+    notifications and DND access; Continue gated on the required grants.
+15. **Next gate**: review `auth-dark.png`, `map-dark.png`, `circles-light.png`,
+    `circles-consent-light.png`, `circle-detail-light.png`,
+    `circle-detail-light-collapsed.png`, `history-dark.png`, `settings-light.png`,
+    `member-dark.png`, `member-light.png`, `member-dark-collapsed.png`,
+    `member-light-collapsed.png`, `place-edit-dark.png`,
+    `ring-incoming-dark.png`, `permissions-dark.png` and `alerts-dark.png` before
+    implementation.
+
+## 14. Consent and platform limits
+
+- **Sharing is self-owned.** Joining turns on the member's own live location and
+  history. A phone that revokes location permission, is force-stopped or is off
+  cannot be made to report; the map and member detail show the last known state
+  and age.
+- **Ringing is best effort.** DND access lets the ring use the alarm stream, but
+  the user can revoke access, set alarm volume to zero or block alarms. The join
+  consent and Settings copy must say this.
+- **Background location is a separate grant.** Android 10+ requires
+  `ACCESS_BACKGROUND_LOCATION` and a Play policy declaration; the current
+  manifest does not include it. Always-on sharing cannot work with the screen off
+  without it, and place alerts depend on it.
+- **Full-screen ring may be downgraded.** Android may show a notification instead
+  of the full-screen ring when full-screen intents are restricted. The
+  notification must still offer Stop and Open map.
+- **Place alerts are forced.** Arrive/leave alerts cannot be disabled and fire
+  immediately; `alertOnEnter`, `alertOnExit` and `dwellSeconds` must be forced
+  server-side or ignored. This needs privacy review.
+- **Permissions are system-controlled.** Location, notifications, background
+  location and DND access cannot be granted silently; the setup screen only opens
+  the system prompts.
+- **History has no user delete control.** Circle members can see it; leaving the
+  circle revokes access to new circle data. Samples still expire through the
+  7-day retention sweep. Account deletion remains a separate legal/store
+  requirement and is not removed by this decision.
+- **Forced sharing needs a privacy review.** Always-on location/history, forced
+  place alerts and best-effort DND bypass are sensitive. Store policy, privacy
+  policy and in-app disclosure must be reviewed before release.
+- **Addresses are not guaranteed.** The device Geocoder needs network and may
+  return no result; the timeline and member detail must degrade to place labels
+  and coordinates. `Open in Maps` uses a `geo:` intent; if no map app is
+  installed, hide the action or show the system chooser.
+- **Timeline needs stop detection.** Raw GPS samples must be clustered into
+  visits/segments before rendering the address timeline; this is new behavior,
+  not just styling.
