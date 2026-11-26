@@ -9,10 +9,13 @@ the UI, consent copy and limits. No implementation starts until the revised
 mockups are approved.
 
 Status: the visual gate is approved. Phase 1 (Inter, theme, tokens, components
-and Compose previews) and Phase 2 (bottom-nav shell, appearance setting, theme
-plumbing) are implemented. Phase 3a has migrated Auth, Circles, History, the Map
-overlays and Settings to the new components. Member detail, Place edit, Incoming
-ring, Permissions, behavior and forced alerts remain.
+and Compose previews), Phase 2 (bottom-nav shell, appearance setting, theme
+plumbing) and Phase 3a (Auth, Circles, History, Map overlays, Settings) are
+implemented. Phase 4a source is implemented: forced auto-share on create/join,
+immediate place alerts, ring without opt-in, full-screen ring, DND/background
+permission rows, and removal of the history/stop controls. The Worker is **not
+deployed**; the dedicated Permissions onboarding, Member detail and Place edit
+remain.
 
 ## 1. Decisions taken
 
@@ -198,10 +201,11 @@ Dynamic type: sp throughout; tested at 200%.
 Signed-in root uses an 80 dp bottom NavigationBar: Map, Circles, Alerts,
 Settings. The Map tab embeds the live map with a circle picker and no second
 top bar. The Circles tab keeps the existing list/detail flow and hides the bar
-while a circle detail is open. History pushes full-screen. Alerts is an empty
-state until Phase 3. Settings contains account actions, the device-local
-appearance selector, the transitional ring opt-in and sign out. System back
-closes circle detail and history before leaving the shell.
+while a circle detail is open. History pushes full-screen. Alerts remains an
+empty state until the alerts feed is built. Settings contains account actions,
+the device-local appearance selector, forced-ringing status with DND access,
+background-location status and sign out. System back closes circle detail and
+history before leaving the shell.
 
 ### Auth
 
@@ -309,21 +313,19 @@ stops reporting, show the last known state and age; if the device Geocoder has n
 address, show the saved place name and coordinates. At 200% type the screen
 scrolls; the address wraps and the map stays 100 dp.
 
-### Incoming ring
-
-Full-screen dark ring state: “Incoming ring”, family context, avatar with two
-subtle pulse rings, sender name, “is ringing your phone”, chips for Up to 20 s /
-Alarm stream / DND access, primary Stop ring, secondary Open map. No call UI;
-this is a remote ring, not a call. Stops automatically after 20 s. Android may
-show a notification instead when full-screen intents are restricted.
+Incoming ring is implemented as `RingActivity` with a full-screen intent:
+“Incoming ring”, family context, avatar, sender name, “is ringing your phone”,
+chips for Up to 20 s / Alarm stream / DND access, primary Stop ring, secondary
+Open map. No call UI. Stops automatically after 20 s. Android may show a
+notification instead when full-screen intents are restricted.
 
 ### Consent & permissions
 
-Post-sign-in / first-join setup: hero, consent summary (location, history and
-ringing stay on while a member), permission rows for Location, Background
-location, Notifications and Do Not Disturb access, “2 of 4” progress, Continue
-disabled until required permissions are granted, and a note that Android
-controls the grants. Permissions cannot be granted silently.
+Target: post-sign-in / first-join setup with hero, consent summary, permission
+rows for Location, Background location, Notifications and Do Not Disturb access,
+progress, and Continue gated on required grants. Permissions cannot be granted
+silently. The dedicated screen is not wired yet; Settings currently exposes
+Background location and DND access rows with system-settings actions.
 
 ### Alerts
 
@@ -356,16 +358,12 @@ the line is a straight-line GPS trace, not road distance.
 ### Settings
 
 Account, ringing (always on, DND access status, alarm stream), appearance
-(System/Dark/Light/Dynamic), read-only privacy status (sharing in circles,
-7-day retention), sign out. No ringing opt-in toggle, no per-circle history
-toggle and no clear-history action. DND access is requested when joining the
-first circle and can be reopened from Settings; if declined or later revoked,
-the row shows “Not granted” with a Grant action that opens system DND settings
-and ringing remains best effort.
-
-Phase 2 transitional state: the existing ring opt-in switch is still shown
-until the forced-ringing behavior phase; appearance is already the final
-device-local selector.
+(System/Dark/Light/Dynamic), background-location status, read-only privacy
+status (sharing in circles, 7-day retention), sign out. No ringing opt-in
+toggle, no per-circle history toggle and no clear-history action. DND access has
+a Grant action in Settings; a first-join prompt remains to be added. If access
+is declined or later revoked, the row shows “Not granted” and ringing remains
+best effort.
 
 ### Dialogs
 
@@ -402,19 +400,19 @@ ring sender announced; full-screen ring has a notification fallback.
 2. **Shell** (implemented): bottom navigation, appearance setting, theme
    plumbing.
 3. **Screens** (partially implemented: Auth, Circles, History, Map overlays,
-   Settings): Auth, Map, Circles/detail, Member detail, Place add/edit,
-   Incoming ring, Consent & permissions, History, Settings, dialogs.
-4. **Consent behavior**: forced self-sharing, permission setup (background
-   location, notifications, DND access), full-screen incoming ring, forced
-   immediate place alerts, always-on circle history, 7-day retention. Requires
-   repository, tracking, notification, rules, manifest and privacy-copy changes;
-   separate review.
+   Settings, Incoming ring): Auth, Map, Circles/detail, Member detail,
+   Place add/edit, Incoming ring, Consent & permissions, History, Settings,
+   dialogs.
+4. **Consent behavior** (partially implemented in source; Worker not deployed):
+   forced self-sharing, permission setup (background location, notifications,
+   DND access), full-screen incoming ring, forced immediate place alerts,
+   always-on circle history, 7-day retention. Requires repository, tracking,
+   notification, rules, manifest and privacy-copy changes; separate review.
 5. **Polish/QA**: motion, hover/focus, dark/light/dynamic, large font,
    screenshots and both-phone review.
 
-Phases 1–3 are UI-only. Phase 4 changes behavior and must not be folded into the
-visual reconstruction without its own review. No Firebase schema or Worker
-change is approved by this spec.
+Phases 1–3 are UI/visual work. Phase 4 is behavior and must be deployed and
+reviewed separately; the Worker policy changes are not live yet.
 
 ## 13. Resolved decisions
 
@@ -443,8 +441,10 @@ change is approved by this spec.
     alerts, save; edit mode adds delete. No dwell or alert toggles.
 13. **Incoming ring**: full-screen ring with Stop ring and Open map; 20 s
     maximum; best effort under DND/alarm-volume limits.
-14. **Consent & permissions**: explicit setup for location, background location,
-    notifications and DND access; Continue gated on the required grants.
+14. **Consent & permissions**: target is explicit setup for location, background
+    location, notifications and DND access with Continue gated on required
+    grants. Phase 4a exposes background-location and DND rows in Settings; the
+    dedicated onboarding screen remains.
 15. **Next gate**: review `auth-dark.png`, `map-dark.png`, `circles-light.png`,
     `circles-consent-light.png`, `circle-detail-light.png`,
     `circle-detail-light-collapsed.png`, `history-dark.png`, `settings-light.png`,
@@ -462,19 +462,23 @@ change is approved by this spec.
 - **Ringing is best effort.** DND access lets the ring use the alarm stream, but
   the user can revoke access, set alarm volume to zero or block alarms. The join
   consent and Settings copy must say this.
-- **Background location is a separate grant.** Android 10+ requires
-  `ACCESS_BACKGROUND_LOCATION` and a Play policy declaration; the current
-  manifest does not include it. Always-on sharing cannot work with the screen off
-  without it, and place alerts depend on it.
-- **Full-screen ring may be downgraded.** Android may show a notification instead
-  of the full-screen ring when full-screen intents are restricted. The
-  notification must still offer Stop and Open map.
+- **Background location is a separate grant.** `ACCESS_BACKGROUND_LOCATION` is
+  now in the manifest and Settings exposes its status and an app-settings action,
+  but Google Play’s background-location policy declaration and the first-join
+  prompt still need review. Always-on sharing and place alerts need this grant.
+- **Full-screen ring may be downgraded.** `RingActivity` and
+  `USE_FULL_SCREEN_INTENT` are implemented, but Android may still show a
+  notification when full-screen intents are restricted. The notification keeps
+  Stop and opens the ring screen.
+- **Worker policy is not deployed.** Auto-share on create/join, forced place
+  alerts and ring-without-opt-in are in Worker source only until deployment.
+  Existing members also need a one-time forced-prefs migration if any exist.
 - **Place alerts are forced.** Arrive/leave alerts cannot be disabled and fire
-  immediately; `alertOnEnter`, `alertOnExit` and `dwellSeconds` must be forced
-  server-side or ignored. This needs privacy review.
+  immediately; `alertOnEnter`, `alertOnExit` and `dwellSeconds` are forced in the
+  Worker. This needs privacy review.
 - **Permissions are system-controlled.** Location, notifications, background
-  location and DND access cannot be granted silently; the setup screen only opens
-  the system prompts.
+  location and DND access cannot be granted silently; the current Settings rows
+  only open the relevant system screens.
 - **History has no user delete control.** Circle members can see it; leaving the
   circle revokes access to new circle data. Samples still expire through the
   7-day retention sweep. Account deletion remains a separate legal/store
