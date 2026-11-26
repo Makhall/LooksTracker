@@ -33,12 +33,16 @@ import com.looks.app.auth.AuthUiState
 import com.looks.app.auth.AuthUser
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
+import com.looks.app.data.Place
 import com.looks.app.ui.alerts.AlertsScreen
 import com.looks.app.ui.alerts.AlertsViewModel
 import com.looks.app.ui.circles.CirclesScreen
 import com.looks.app.ui.circles.CirclesViewModel
 import com.looks.app.ui.history.HistoryScreen
+import com.looks.app.ui.member.MemberDetailScreen
+import com.looks.app.ui.map.MemberLive
 import com.looks.app.ui.permissions.PermissionsScreen
+import com.looks.app.ui.place.PlaceEditScreen
 import com.looks.app.ui.settings.SettingsScreen
 import com.looks.app.ui.settings.SettingsViewModel
 import com.looks.app.ui.theme.LooksThemeMode
@@ -49,6 +53,18 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
   Alerts("Alerts", Icons.Filled.Notifications),
   Settings("Settings", Icons.Filled.Settings),
 }
+
+private data class PlaceEditorRequest(
+  val circleId: String,
+  val lat: Double,
+  val lng: Double,
+  val initial: Place? = null,
+)
+
+private data class MemberDetailRequest(
+  val circle: CircleSummary,
+  val member: MemberLive,
+)
 
 @Composable
 fun MainShell(
@@ -69,6 +85,8 @@ fun MainShell(
   var historyCircle by remember { mutableStateOf<CircleSummary?>(null) }
   var circleDetailVisible by remember { mutableStateOf(false) }
   var showPermissions by remember { mutableStateOf(false) }
+  var placeEditor by remember { mutableStateOf<PlaceEditorRequest?>(null) }
+  var selectedMember by remember { mutableStateOf<MemberDetailRequest?>(null) }
 
   BackHandler(enabled = historyCircle != null) {
     historyCircle = null
@@ -82,11 +100,34 @@ fun MainShell(
     return
   }
 
+  placeEditor?.let { request ->
+    PlaceEditScreen(
+      circleId = request.circleId,
+      lat = request.lat,
+      lng = request.lng,
+      initial = request.initial,
+      onBack = { placeEditor = null },
+      onSaved = { placeEditor = null },
+    )
+    return
+  }
+
   historyCircle?.let { circle ->
     HistoryScreen(
       circleId = circle.id,
       circleName = circle.name,
       onBack = { historyCircle = null },
+    )
+    return
+  }
+
+  selectedMember?.let { request ->
+    MemberDetailScreen(
+      circle = request.circle,
+      member = request.member,
+      onBack = { selectedMember = null },
+      onHistory = { historyCircle = request.circle },
+      onRemoved = { selectedMember = null },
     )
     return
   }
@@ -139,6 +180,12 @@ fun MainShell(
         MainTab.Map -> MapTab(
           viewModel = mapViewModel,
           onOpenCircles = { selectedTabName = MainTab.Circles.name },
+          onAddPlace = { circleId, lat, lng ->
+            placeEditor = PlaceEditorRequest(circleId, lat, lng)
+          },
+          onOpenMember = { circle, member ->
+            selectedMember = MemberDetailRequest(circle, member)
+          },
         )
         MainTab.Circles -> CirclesScreen(
           onBack = {},
@@ -148,6 +195,9 @@ fun MainShell(
             selectedTabName = MainTab.Map.name
           },
           onOpenHistory = { circle -> historyCircle = circle },
+          onEditPlace = { circle, place ->
+            placeEditor = PlaceEditorRequest(circle.id, place.lat, place.lng, place)
+          },
           showBack = false,
           onDetailVisibilityChanged = { circleDetailVisible = it },
           onJoined = { showPermissions = true },

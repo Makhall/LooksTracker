@@ -8,6 +8,8 @@ import com.looks.app.data.CircleMember
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
 import com.looks.app.data.InviteCreated
+import com.looks.app.data.Place
+import com.looks.app.data.PlacesRepository
 import com.looks.app.data.SharePrefsRepository
 import com.looks.app.data.WorkerException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +28,7 @@ data class CirclesUiState(
   val circles: List<CircleSummary> = emptyList(),
   val selected: CircleSummary? = null,
   val members: List<CircleMember> = emptyList(),
+  val places: List<Place> = emptyList(),
   val invite: InviteCreated? = null,
   val busy: Boolean = false,
   val error: String? = null,
@@ -38,6 +41,7 @@ class CirclesViewModel(
   private val repository: CirclesRepository,
   private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
   private val sharePrefsRepository: SharePrefsRepository = SharePrefsRepository(),
+  private val placesRepository: PlacesRepository = PlacesRepository(),
 ) : ViewModel() {
 
   private val uid = auth.currentUser?.uid
@@ -75,6 +79,22 @@ class CirclesViewModel(
             _state.update { it.copy(members = members) }
           }
       }
+
+      viewModelScope.launch {
+        selectedId
+          .flatMapLatest { circleId ->
+            if (circleId == null) {
+              flowOf(emptyList())
+            } else {
+              placesRepository.places(circleId).catch {
+                emit(emptyList())
+              }
+            }
+          }
+          .collect { places ->
+            _state.update { it.copy(places = places) }
+          }
+      }
     }
   }
 
@@ -88,7 +108,7 @@ class CirclesViewModel(
   fun closeDetail() {
     selectedId.value = null
     _state.update {
-      it.copy(selected = null, members = emptyList(), invite = null, error = null)
+      it.copy(selected = null, members = emptyList(), places = emptyList(), invite = null, error = null)
     }
   }
 

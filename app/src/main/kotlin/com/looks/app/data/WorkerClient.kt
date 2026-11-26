@@ -80,6 +80,7 @@ private data class CodeRequest(val code: String)
 
 @Serializable
 private data class PlaceRequest(
+  val placeId: String? = null,
   val name: String,
   val lat: Double,
   val lng: Double,
@@ -170,16 +171,51 @@ class WorkerClient(
     alertOnEnter: Boolean = true,
     alertOnExit: Boolean = true,
     dwellSeconds: Int = 0,
+  ): PlaceCreated = upsertPlace(
+    circleId = circleId,
+    placeId = null,
+    name = name,
+    lat = lat,
+    lng = lng,
+    radiusM = radiusM,
+    alertOnEnter = alertOnEnter,
+    alertOnExit = alertOnExit,
+    dwellSeconds = dwellSeconds,
+  )
+
+  suspend fun upsertPlace(
+    circleId: String,
+    placeId: String?,
+    name: String,
+    lat: Double,
+    lng: Double,
+    radiusM: Double,
+    alertOnEnter: Boolean = true,
+    alertOnExit: Boolean = true,
+    dwellSeconds: Int = 0,
   ): PlaceCreated = json.decodeFromString(
     PlaceCreated.serializer(),
     post(
       "/v1/circles/$circleId/places",
       json.encodeToString(
         PlaceRequest.serializer(),
-        PlaceRequest(name, lat, lng, radiusM, alertOnEnter, alertOnExit, dwellSeconds),
+        PlaceRequest(
+          placeId = placeId,
+          name = name,
+          lat = lat,
+          lng = lng,
+          radiusM = radiusM,
+          alertOnEnter = alertOnEnter,
+          alertOnExit = alertOnExit,
+          dwellSeconds = dwellSeconds,
+        ),
       ),
     ),
   )
+
+  suspend fun deletePlace(circleId: String, placeId: String) {
+    post("/v1/circles/$circleId/places/$placeId/delete", "{}")
+  }
 
   suspend fun sendGeofenceEvent(
     eventId: String,

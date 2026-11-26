@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -99,6 +99,8 @@ fun LiveMapScreen(
   modifier: Modifier = Modifier,
   showTopBar: Boolean = true,
   showBack: Boolean = true,
+  onAddPlace: (Double, Double) -> Unit = { _, _ -> },
+  onOpenMember: (MemberLive) -> Unit = {},
 ) {
   val context = LocalContext.current
   val appContext = context.applicationContext
@@ -280,7 +282,6 @@ fun LiveMapScreen(
   }
 
   var centered by rememberSaveable { mutableStateOf(false) }
-  var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
   var showSosDialog by rememberSaveable { mutableStateOf(false) }
   var ringTarget by remember { mutableStateOf<MemberLive?>(null) }
   val selfLocation = state.members.firstOrNull { it.isSelf }?.location
@@ -397,7 +398,9 @@ fun LiveMapScreen(
               }
             }
             TextButton(
-              onClick = { showPlaceDialog = true },
+              onClick = {
+                selfLocation?.let { onAddPlace(it.lat, it.lng) }
+              },
               enabled = !state.busy && selfLocation != null,
             ) {
               Text("Add place")
@@ -494,6 +497,7 @@ fun LiveMapScreen(
                   } else {
                     null
                   },
+                  onOpen = { onOpenMember(member) },
                 )
               }
             }
@@ -501,16 +505,6 @@ fun LiveMapScreen(
         }
       }
     }
-  }
-
-  if (showPlaceDialog) {
-    AddPlaceDialog(
-      onDismiss = { showPlaceDialog = false },
-      onConfirm = { name, radius ->
-        showPlaceDialog = false
-        vm.addPlace(name, radius)
-      },
-    )
   }
 
   ringTarget?.let { target ->
@@ -571,9 +565,18 @@ private fun MemberCard(
   member: MemberLive,
   now: Long,
   onRing: (() -> Unit)? = null,
+  onOpen: (() -> Unit)? = null,
 ) {
   Surface(
-    modifier = Modifier.width(200.dp),
+    modifier = Modifier
+      .width(200.dp)
+      .then(
+        if (onOpen != null) {
+          Modifier.clickable(onClick = onOpen)
+        } else {
+          Modifier
+        },
+      ),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -662,49 +665,6 @@ private fun ageLabel(seconds: Long): String = when {
   seconds < 60 -> "Updated ${seconds}s ago"
   seconds < 3600 -> "Updated ${seconds / 60}m ago"
   else -> "Updated ${seconds / 3600}h ago"
-}
-
-@Composable
-private fun AddPlaceDialog(
-  onDismiss: () -> Unit,
-  onConfirm: (String, Double) -> Unit,
-) {
-  var name by rememberSaveable { mutableStateOf("") }
-  var radius by rememberSaveable { mutableStateOf("200") }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Add place") },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-          value = name,
-          onValueChange = { name = it },
-          label = { Text("Name") },
-          singleLine = true,
-        )
-        OutlinedTextField(
-          value = radius,
-          onValueChange = { input -> radius = input.filter { it.isDigit() } },
-          label = { Text("Radius (meters)") },
-          singleLine = true,
-        )
-        Text(
-          text = "50–1000 m. Arrive and leave alerts are always on and send immediately.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = { onConfirm(name, radius.toDoubleOrNull() ?: 0.0) }) {
-        Text("Save")
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) { Text("Cancel") }
-    },
-  )
 }
 
 private fun accuracyPolygon(lat: Double, lng: Double, radiusMeters: Double): Polygon {

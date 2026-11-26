@@ -76,6 +76,9 @@ export default {
       match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/places$/);
       if (match) return await upsertPlace(request, env, user, match[1]);
 
+      match = url.pathname.match(/^\/v1\/circles\/([^/]+)\/places\/([^/]+)\/delete$/);
+      if (match) return await deletePlace(env, user, match[1], match[2]);
+
       if (url.pathname === "/v1/events/geofence") {
         return await createGeofenceEvent(request, env, user);
       }
@@ -414,8 +417,7 @@ async function sendTestNotification(env, user) {
 }
 
 // POST /v1/circles/{circleId}/places
-async function upsertPlace(request, env, user, circleId) {
-  if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
+async function upsertPlace(request, env, user, circleId) {  if (!CIRCLE_ID.test(circleId)) return fail(400, "invalid_circle");
 
   const member = await memberDoc(env, circleId, user.uid);
   if (!member) return fail(403, "not_member");
@@ -490,6 +492,23 @@ async function upsertPlace(request, env, user, circleId) {
     { placeId, name, lat, lng, radiusM, alertOnEnter, alertOnExit, dwellSeconds },
     existing ? 200 : 201,
   );
+}
+
+// POST /v1/circles/{circleId}/places/{placeId}/delete
+async function deletePlace(env, user, circleId, placeId) {
+  if (!CIRCLE_ID.test(circleId) || !CIRCLE_ID.test(placeId)) {
+    return fail(400, "invalid_place");
+  }
+  const member = await memberDoc(env, circleId, user.uid);
+  if (!member) return fail(403, "not_member");
+
+  const path = `circles/${circleId}/places/${placeId}`;
+  const existing = await fsGet(env, path);
+  if (!existing) return json({ deleted: true });
+
+  const result = await fsCommit(env, [{ delete: docName(env, path) }]);
+  if (!result.ok) return fail(500, "place_delete_failed");
+  return json({ deleted: true });
 }
 
 // POST /v1/events/geofence

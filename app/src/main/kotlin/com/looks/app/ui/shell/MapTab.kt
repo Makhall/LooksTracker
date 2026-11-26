@@ -41,12 +41,15 @@ import com.looks.app.ui.designsystem.LooksButton
 import com.looks.app.ui.designsystem.LooksButtonVariant
 import com.looks.app.ui.designsystem.LooksCard
 import com.looks.app.ui.map.LiveMapScreen
+import com.looks.app.ui.map.MemberLive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapTab(
   viewModel: MapTabViewModel,
   onOpenCircles: () -> Unit,
+  onAddPlace: (String, Double, Double) -> Unit,
+  onOpenMember: (CircleSummary, MemberLive) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,6 +90,12 @@ fun MapTab(
           onBack = {},
           showTopBar = false,
           showBack = false,
+          onAddPlace = { lat, lng ->
+            state.selected?.let { circle -> onAddPlace(circle.id, lat, lng) }
+          },
+          onOpenMember = { member ->
+            state.selected?.let { circle -> onOpenMember(circle, member) }
+          },
           modifier = Modifier.fillMaxSize(),
         )
       }

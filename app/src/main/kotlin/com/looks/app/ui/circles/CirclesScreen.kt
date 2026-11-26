@@ -1,6 +1,7 @@
 package com.looks.app.ui.circles
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +48,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.data.CircleMember
 import com.looks.app.data.CircleSummary
 import com.looks.app.data.CirclesRepository
+import com.looks.app.data.Place
 import com.looks.app.ui.designsystem.LooksAvatar
 import com.looks.app.ui.designsystem.LooksButton
 import com.looks.app.ui.designsystem.LooksButtonVariant
@@ -50,6 +56,7 @@ import com.looks.app.ui.designsystem.LooksCard
 import com.looks.app.ui.designsystem.LooksSectionLabel
 import com.looks.app.ui.designsystem.LooksStatusPill
 import com.looks.app.ui.designsystem.LooksTextField
+import com.looks.app.ui.theme.LocalLooksExtendedColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -60,6 +67,7 @@ fun CirclesScreen(
   onBack: () -> Unit,
   onOpenMap: (CircleSummary) -> Unit,
   onOpenHistory: (CircleSummary) -> Unit,
+  onEditPlace: (CircleSummary, Place) -> Unit = { _, _ -> },
   showBack: Boolean = true,
   onDetailVisibilityChanged: (Boolean) -> Unit = {},
   onJoined: () -> Unit = {},
@@ -124,6 +132,7 @@ fun CirclesScreen(
           onDismissInvite = viewModel::dismissInvite,
           onOpenMap = { onOpenMap(state.selected!!) },
           onOpenHistory = { onOpenHistory(state.selected!!) },
+          onEditPlace = { place -> onEditPlace(state.selected!!, place) },
         )
       }
     }
@@ -265,6 +274,7 @@ private fun CircleDetail(
   onDismissInvite: () -> Unit,
   onOpenMap: () -> Unit,
   onOpenHistory: () -> Unit,
+  onEditPlace: (Place) -> Unit,
 ) {
   val circle = state.selected ?: return
   val invite = state.invite
@@ -360,6 +370,22 @@ private fun CircleDetail(
       }
     }
 
+    LooksSectionLabel("Places")
+    LooksCard(modifier = Modifier.fillMaxWidth()) {
+      if (state.places.isEmpty()) {
+        Text(
+          "No places yet. Add one from the live map.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        state.places.forEachIndexed { index, place ->
+          PlaceRow(place = place, onClick = { onEditPlace(place) })
+          if (index != state.places.lastIndex) HorizontalDivider()
+        }
+      }
+    }
+
     LooksButton(
       text = "Live map",
       onClick = onOpenMap,
@@ -390,6 +416,49 @@ private fun CircleDetail(
       text = "Removing a member revokes their access to this circle's data.",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@Composable
+private fun PlaceRow(
+  place: Place,
+  onClick: () -> Unit,
+) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onClick)
+      .padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Box(
+      Modifier
+        .size(30.dp)
+        .background(LocalLooksExtendedColors.current.placeContainer, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        Icons.Filled.Place,
+        contentDescription = null,
+        modifier = Modifier.size(15.dp),
+        tint = LocalLooksExtendedColors.current.onPlaceContainer,
+      )
+    }
+    Column(Modifier.weight(1f)) {
+      Text(place.name, style = MaterialTheme.typography.titleSmall)
+      Text(
+        "${place.radiusM.toInt()} m radius · alerts on",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Icon(
+      Icons.AutoMirrored.Filled.KeyboardArrowRight,
+      contentDescription = "Edit ${place.name}",
+      modifier = Modifier.size(16.dp),
+      tint = MaterialTheme.colorScheme.outline,
     )
   }
 }
