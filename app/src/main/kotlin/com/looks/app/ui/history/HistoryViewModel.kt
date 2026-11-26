@@ -88,28 +88,6 @@ class HistoryViewModel(
     load()
   }
 
-  fun deleteSelectedDay() {
-    val state = _state.value
-    val uid = state.selectedUid ?: return
-    if (uid != myUid) {
-      _state.update { it.copy(error = "You can only delete your own history.") }
-      return
-    }
-
-    viewModelScope.launch {
-      _state.update { it.copy(busy = true, error = null, message = null) }
-      try {
-        historyRepository.deleteDay(circleId, uid, state.selectedDay)
-        _state.update { it.copy(busy = false, message = "History deleted for this day.") }
-        load()
-      } catch (t: Throwable) {
-        _state.update {
-          it.copy(busy = false, error = t.localizedMessage ?: "Could not delete history.")
-        }
-      }
-    }
-  }
-
   fun clearMessages() {
     _state.update { it.copy(error = null, message = null) }
   }

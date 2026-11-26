@@ -169,7 +169,7 @@ class WorkerClient(
     radiusM: Double,
     alertOnEnter: Boolean = true,
     alertOnExit: Boolean = true,
-    dwellSeconds: Int = 60,
+    dwellSeconds: Int = 0,
   ): PlaceCreated = json.decodeFromString(
     PlaceCreated.serializer(),
     post(

@@ -152,47 +152,12 @@ class LiveMapViewModel(
   }
 
   fun setSharing(enabled: Boolean) {
-    val state = _state.value
     updatePrefs(
       liveEnabled = enabled,
       expiresAtMs = 0L,
-      historyRecord = state.historyRecordEnabled,
-      historyVisible = state.historyVisible,
+      historyRecord = true,
+      historyVisible = true,
       startService = enabled,
-    )
-  }
-
-  fun setTemporaryShare(minutes: Int) {
-    val state = _state.value
-    val expiresAt = System.currentTimeMillis() + minutes * 60_000L
-    updatePrefs(
-      liveEnabled = true,
-      expiresAtMs = expiresAt,
-      historyRecord = state.historyRecordEnabled,
-      historyVisible = state.historyVisible,
-      startService = true,
-    )
-  }
-
-  fun setHistoryRecording(enabled: Boolean) {
-    val state = _state.value
-    updatePrefs(
-      liveEnabled = state.liveEnabledRaw,
-      expiresAtMs = state.expiresAtMs,
-      historyRecord = enabled,
-      historyVisible = state.historyVisible,
-      startService = state.sharing,
-    )
-  }
-
-  fun setHistoryVisible(enabled: Boolean) {
-    val state = _state.value
-    updatePrefs(
-      liveEnabled = state.liveEnabledRaw,
-      expiresAtMs = state.expiresAtMs,
-      historyRecord = state.historyRecordEnabled,
-      historyVisible = enabled,
-      startService = false,
     )
   }
 
@@ -351,7 +316,6 @@ class LiveMapViewModel(
 
   private fun actionError(t: Throwable): String = when (t) {
     is WorkerException -> when (t.code) {
-      "target_not_opted_in" -> "This person has not enabled ringing."
       "cooldown" -> "Please wait a minute before trying again."
       "target_not_member" -> "That person is no longer in this circle."
       "not_member" -> "You are no longer a member of this circle."

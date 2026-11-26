@@ -23,14 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,12 +58,11 @@ import com.looks.app.ui.designsystem.LooksAvatar
 import com.looks.app.ui.designsystem.LooksAvatarTone
 import com.looks.app.ui.designsystem.LooksLiveDot
 import com.looks.app.ui.designsystem.LooksSectionLabel
+import com.looks.app.ui.designsystem.LooksStatusPill
+import com.looks.app.ui.designsystem.LooksStatusTone
 import com.looks.app.ui.theme.LooksTokens
 import com.looks.app.tracking.TrackingState
 import com.looks.app.tracking.TrackingStatusMode
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -157,33 +153,29 @@ fun LiveMapScreen(
     }
   }
 
-  val onToggle: (Boolean) -> Unit = { enabled ->
-    if (!enabled) {
-      vm.setSharing(false)
-    } else {
-      val fine = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION,
-      ) == PackageManager.PERMISSION_GRANTED
-      val coarse = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-      ) == PackageManager.PERMISSION_GRANTED
-      val notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.POST_NOTIFICATIONS,
-      ) == PackageManager.PERMISSION_GRANTED
+  val onEnableSharing: () -> Unit = {
+    val fine = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_COARSE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+    val notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
 
-      if (fine && coarse && notifications) {
-        vm.setSharing(true)
-      } else {
-        val requested = buildList {
-          if (!fine) add(Manifest.permission.ACCESS_FINE_LOCATION)
-          if (!coarse) add(Manifest.permission.ACCESS_COARSE_LOCATION)
-          if (!notifications) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        permissionLauncher.launch(requested.toTypedArray())
+    if (fine && coarse && notifications) {
+      vm.setSharing(true)
+    } else {
+      val requested = buildList {
+        if (!fine) add(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!coarse) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!notifications) add(Manifest.permission.POST_NOTIFICATIONS)
       }
+      permissionLauncher.launch(requested.toTypedArray())
     }
   }
 
@@ -290,7 +282,6 @@ fun LiveMapScreen(
   var centered by rememberSaveable { mutableStateOf(false) }
   var showPlaceDialog by rememberSaveable { mutableStateOf(false) }
   var showSosDialog by rememberSaveable { mutableStateOf(false) }
-  var showSharingOptions by rememberSaveable { mutableStateOf(false) }
   var ringTarget by remember { mutableStateOf<MemberLive?>(null) }
   val selfLocation = state.members.firstOrNull { it.isSelf }?.location
   LaunchedEffect(styleReady, focus) {
@@ -367,10 +358,17 @@ fun LiveMapScreen(
                 },
               )
             }
-            Switch(
-              checked = state.sharing,
-              onCheckedChange = onToggle,
-              enabled = !state.busy,
+            LooksStatusPill(
+              text = when {
+                tracking.mode == TrackingStatusMode.INTERRUPTED -> "Needs access"
+                state.sharing -> "On"
+                else -> "Off"
+              },
+              tone = when {
+                tracking.mode == TrackingStatusMode.INTERRUPTED -> LooksStatusTone.Warning
+                state.sharing -> LooksStatusTone.Positive
+                else -> LooksStatusTone.Neutral
+              },
             )
           }
           val error = state.error
@@ -390,25 +388,20 @@ fun LiveMapScreen(
             )
           }
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!state.sharing || tracking.mode == TrackingStatusMode.INTERRUPTED) {
+              TextButton(
+                onClick = onEnableSharing,
+                enabled = !state.busy,
+              ) {
+                Text("Allow location")
+              }
+            }
             TextButton(
               onClick = { showPlaceDialog = true },
               enabled = !state.busy && selfLocation != null,
             ) {
               Text("Add place")
             }
-            TextButton(
-              onClick = { showSharingOptions = true },
-              enabled = !state.busy,
-            ) {
-              Text("Sharing options")
-            }
-          }
-          if (state.sharing && state.expiresAtMs > 0) {
-            Text(
-              text = "Temporary share until ${formatClock(state.expiresAtMs)}",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.primary,
-            )
           }
         }
       }
@@ -526,8 +519,8 @@ fun LiveMapScreen(
       title = { Text("Ring ${target.displayName}?") },
       text = {
         Text(
-          "Their phone rings for up to 20 seconds if they enabled ringing. " +
-            "Do Not Disturb and powered-off phones are not bypassed.",
+          "Their phone rings for up to 20 seconds. Do Not Disturb access and " +
+            "alarm-volume limits still apply.",
         )
       },
       confirmButton = {
@@ -569,23 +562,6 @@ fun LiveMapScreen(
       dismissButton = {
         TextButton(onClick = { showSosDialog = false }) { Text("Cancel") }
       },
-    )
-  }
-
-  if (showSharingOptions) {
-    SharingOptionsDialog(
-      state = state,
-      onDismiss = { showSharingOptions = false },
-      onTemporary = { minutes ->
-        showSharingOptions = false
-        vm.setTemporaryShare(minutes)
-      },
-      onStop = {
-        showSharingOptions = false
-        vm.setSharing(false)
-      },
-      onHistoryRecord = vm::setHistoryRecording,
-      onHistoryVisible = vm::setHistoryVisible,
     )
   }
 }
@@ -689,71 +665,6 @@ private fun ageLabel(seconds: Long): String = when {
 }
 
 @Composable
-private fun SharingOptionsDialog(
-  state: LiveMapUiState,
-  onDismiss: () -> Unit,
-  onTemporary: (Int) -> Unit,
-  onStop: () -> Unit,
-  onHistoryRecord: (Boolean) -> Unit,
-  onHistoryVisible: (Boolean) -> Unit,
-) {
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Sharing options") },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Temporary location sharing", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = { onTemporary(15) }) { Text("15 min") }
-          OutlinedButton(onClick = { onTemporary(60) }) { Text("1 hour") }
-          TextButton(onClick = onStop) { Text("Stop") }
-        }
-        HorizontalDivider()
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text("Record history", style = MaterialTheme.typography.titleSmall)
-            Text(
-              "One point per 60 s or 75 m while sharing.",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          Switch(
-            checked = state.historyRecordEnabled,
-            onCheckedChange = onHistoryRecord,
-          )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text("Show history to circle", style = MaterialTheme.typography.titleSmall)
-            Text(
-              "Members can replay your last 7 days.",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          Switch(
-            checked = state.historyVisible,
-            onCheckedChange = onHistoryVisible,
-          )
-        }
-        Text(
-          "History records while live sharing is on. Samples older than 7 days are pruned.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = onDismiss) { Text("Close") }
-    },
-  )
-}
-
-private fun formatClock(epochMs: Long): String =
-  SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMs))
-
-@Composable
 private fun AddPlaceDialog(
   onDismiss: () -> Unit,
   onConfirm: (String, Double) -> Unit,
@@ -779,7 +690,7 @@ private fun AddPlaceDialog(
           singleLine = true,
         )
         Text(
-          text = "50-1000 m. Enter and exit alerts are enabled.",
+          text = "50–1000 m. Arrive and leave alerts are always on and send immediately.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

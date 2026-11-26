@@ -134,6 +134,16 @@ async function memberDoc(env, circleId, uid) {
   return fsGet(env, `circles/${circleId}/members/${uid}`);
 }
 
+async function enableForcedSharing(env, circleId, uid) {
+  await rtdbPut(env, `sharePrefs/${circleId}/${uid}`, {
+    liveEnabled: true,
+    expiresAtMs: 0,
+    historyRecordEnabled: true,
+    historyVisible: true,
+    updatedAtMs: Date.now(),
+  });
+}
+
 async function displayNameFor(env, user) {
   const profile = await fsGet(env, `users/${user.uid}`);
   return (
@@ -197,6 +207,7 @@ async function createCircle(request, env, user) {
     role: "owner",
     joinedAt: Date.now(),
   });
+  await enableForcedSharing(env, circleId, user.uid);
 
   return json({ circleId, name, role: "owner" }, 201);
 }
@@ -313,6 +324,7 @@ async function redeemInvite(request, env, user) {
   if (!result.ok) {
     const existing = await memberDoc(env, circleId, user.uid);
     if (existing) {
+      await enableForcedSharing(env, circleId, user.uid);
       return json({ circleId, circleName, role: "member", alreadyMember: true });
     }
     if (result.status === 400 || result.status === 409) {
@@ -325,6 +337,7 @@ async function redeemInvite(request, env, user) {
     role: "member",
     joinedAt: Date.now(),
   });
+  await enableForcedSharing(env, circleId, user.uid);
 
   return json({ circleId, circleName, role: "member" }, 201);
 }
@@ -414,9 +427,9 @@ async function upsertPlace(request, env, user, circleId) {
   const lat = Number(body.lat);
   const lng = Number(body.lng);
   const radiusM = Number(body.radiusM);
-  const dwellSeconds = Number.isInteger(body.dwellSeconds) ? body.dwellSeconds : 60;
-  const alertOnEnter = body.alertOnEnter !== false;
-  const alertOnExit = body.alertOnExit !== false;
+  const dwellSeconds = 0;
+  const alertOnEnter = true;
+  const alertOnExit = true;
 
   if (name.length < 1 || name.length > 40) return fail(400, "invalid_name");
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return fail(400, "invalid_lat");
@@ -424,7 +437,6 @@ async function upsertPlace(request, env, user, circleId) {
   if (!Number.isFinite(radiusM) || radiusM < 50 || radiusM > 1000) {
     return fail(400, "invalid_radius");
   }
-  if (dwellSeconds < 0 || dwellSeconds > 300) return fail(400, "invalid_dwell");
 
   const requestedId = typeof body.placeId === "string" ? body.placeId : null;
   if (requestedId && !CIRCLE_ID.test(requestedId)) return fail(400, "invalid_place");
@@ -735,11 +747,6 @@ async function ringTarget(request, env, user) {
   if (!caller) return fail(403, "not_member");
   const target = await memberDoc(env, circleId, targetUid);
   if (!target) return fail(404, "target_not_member");
-
-  const targetProfile = await fsGet(env, `users/${targetUid}`);
-  if (targetProfile?.fields?.ringOptIn?.booleanValue !== true) {
-    return fail(403, "target_not_opted_in");
-  }
 
   const now = Date.now();
   const cooldown = await rtdbGet(env, `ringCooldowns/${targetUid}/${user.uid}`);

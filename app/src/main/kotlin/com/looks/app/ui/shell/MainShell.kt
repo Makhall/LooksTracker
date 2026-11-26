@@ -66,7 +66,6 @@ fun MainShell(
   val selectedTab = MainTab.valueOf(selectedTabName)
   var historyCircle by remember { mutableStateOf<CircleSummary?>(null) }
   var circleDetailVisible by remember { mutableStateOf(false) }
-  val ringOptIn by settings.ringOptIn.collectAsStateWithLifecycle()
 
   BackHandler(enabled = historyCircle != null) {
     historyCircle = null
@@ -149,9 +148,7 @@ fun MainShell(
           user = user,
           state = authState,
           themeMode = themeMode,
-          ringOptIn = ringOptIn,
           onThemeModeChange = settings::setThemeMode,
-          onRingOptInChange = settings::setRingOptIn,
           onSignOut = {
             onClearMessages()
             onSignOut()

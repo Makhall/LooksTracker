@@ -126,7 +126,8 @@ fun CirclesScreen(
     TextInputDialog(
       title = "Create circle",
       label = "Circle name",
-      confirm = "Create",
+      confirm = "Create and share",
+      disclosure = "Creating a circle turns on live location and history sharing, and lets members ring your phone. You can leave at any time.",
       onDismiss = { showCreate = false },
       onConfirm = { name ->
         showCreate = false
@@ -139,7 +140,8 @@ fun CirclesScreen(
     TextInputDialog(
       title = "Join a circle",
       label = "Invite code",
-      confirm = "Join",
+      confirm = "Join and share",
+      disclosure = "Joining turns on live location and history sharing, and lets members ring your phone. You can leave at any time.",
       onDismiss = { showJoin = false },
       onConfirm = { code ->
         showJoin = false
@@ -166,6 +168,16 @@ private fun CircleList(
     MessageBlock(state)
 
     LooksSectionLabel("Your circles")
+
+    LooksCard(modifier = Modifier.fillMaxWidth()) {
+      Text("Sharing is always on", style = MaterialTheme.typography.titleSmall)
+      Spacer(Modifier.height(3.dp))
+      Text(
+        "Joining turns on live location and history, and lets members ring your phone.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
 
     if (state.circles.isEmpty() && !state.loading) {
       LooksCard {
@@ -440,6 +452,7 @@ private fun TextInputDialog(
   title: String,
   label: String,
   confirm: String,
+  disclosure: String,
   onDismiss: () -> Unit,
   onConfirm: (String) -> Unit,
 ) {
@@ -448,11 +461,18 @@ private fun TextInputDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {
-      LooksTextField(
-        value = value,
-        onValueChange = { value = it },
-        label = label,
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = disclosure,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LooksTextField(
+          value = value,
+          onValueChange = { value = it },
+          label = label,
+        )
+      }
     },
     confirmButton = {
       TextButton(onClick = { onConfirm(value) }) { Text(confirm) }

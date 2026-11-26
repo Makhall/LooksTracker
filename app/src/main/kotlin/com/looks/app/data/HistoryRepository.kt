@@ -23,8 +23,4 @@ class HistoryRepository(
       HistorySample(lat, lng, accuracy, updated)
     }.sortedBy { it.updatedAtMs }
   }
-
-  suspend fun deleteDay(circleId: String, uid: String, day: String) {
-    db.getReference("history/$circleId/$uid/$day").removeValue().await()
-  }
 }

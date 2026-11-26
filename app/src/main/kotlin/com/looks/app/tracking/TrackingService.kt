@@ -3,7 +3,6 @@ package com.looks.app.tracking
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -683,14 +682,6 @@ class TrackingService : Service(), LocationListener {
   }
 
   private fun buildNotification(text: String): Notification {
-    val stopIntent = Intent(this, TrackingService::class.java).setAction(ACTION_STOP)
-    val stopPending = PendingIntent.getService(
-      this,
-      1,
-      stopIntent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setContentTitle("Looks is sharing your location")
       .setContentText(text)
@@ -698,7 +689,6 @@ class TrackingService : Service(), LocationListener {
       .setOngoing(true)
       .setPriority(NotificationCompat.PRIORITY_LOW)
       .setCategory(NotificationCompat.CATEGORY_SERVICE)
-      .addAction(0, "Stop", stopPending)
       .build()
   }
 

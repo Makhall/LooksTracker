@@ -27,6 +27,7 @@ class RingService : Service() {
   private var uid: String? = null
   private var commandId: String? = null
   private var fromUid: String? = null
+  private var circleId: String? = null
 
   private val stopRunnable = Runnable { finish("timed_out") }
 
@@ -44,6 +45,7 @@ class RingService : Service() {
     uid = FirebaseAuth.getInstance().currentUser?.uid
     commandId = intent?.getStringExtra(EXTRA_COMMAND_ID)
     fromUid = intent?.getStringExtra(EXTRA_FROM_UID)
+    circleId = intent?.getStringExtra(EXTRA_CIRCLE_ID)
     val fromName = intent?.getStringExtra(EXTRA_FROM_NAME) ?: "a family member"
     val expiresAt = intent?.getLongExtra(EXTRA_EXPIRES_AT, 0L) ?: 0L
 
@@ -102,6 +104,7 @@ class RingService : Service() {
     ringtone?.stop()
     ringtone = null
     ack(state)
+    sendBroadcast(Intent(ACTION_FINISHED).setPackage(packageName))
     ServiceCompat.stopForeground(this, Service.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -129,6 +132,19 @@ class RingService : Service() {
       stopIntent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+    val fullScreenIntent = Intent(this, com.looks.app.ui.ring.RingActivity::class.java).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+      putExtra(EXTRA_COMMAND_ID, commandId)
+      putExtra(EXTRA_FROM_UID, fromUid)
+      putExtra(EXTRA_FROM_NAME, fromName)
+      putExtra(EXTRA_CIRCLE_ID, circleId)
+    }
+    val fullScreenPending = PendingIntent.getActivity(
+      this,
+      3,
+      fullScreenIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setContentTitle("Ringing for $fromName")
@@ -137,6 +153,8 @@ class RingService : Service() {
       .setOngoing(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setContentIntent(fullScreenPending)
+      .setFullScreenIntent(fullScreenPending, true)
       .addAction(0, "Stop", stopPending)
       .build()
   }
@@ -160,9 +178,11 @@ class RingService : Service() {
   companion object {
     const val ACTION_START = "com.looks.app.ring.START"
     const val ACTION_STOP = "com.looks.app.ring.STOP"
+    const val ACTION_FINISHED = "com.looks.app.ring.FINISHED"
     const val EXTRA_COMMAND_ID = "commandId"
     const val EXTRA_FROM_UID = "fromUid"
     const val EXTRA_FROM_NAME = "fromName"
+    const val EXTRA_CIRCLE_ID = "circleId"
     const val EXTRA_EXPIRES_AT = "expiresAt"
     private const val CHANNEL_ID = "looks_ring"
     private const val NOTIFICATION_ID = 4201

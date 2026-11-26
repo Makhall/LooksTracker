@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -75,7 +74,6 @@ fun HistoryScreen(
     HistoryViewModel(circleId)
   }
   val state by vm.uiState.collectAsStateWithLifecycle()
-  var showDelete by remember { mutableStateOf(false) }
 
   Scaffold(
     modifier = modifier,
@@ -122,26 +120,16 @@ fun HistoryScreen(
       }
 
       LooksCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = "${"%.2f".format(state.distanceMeters / 1000.0)} km",
-              style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-              text = "${state.samples.size} samples · GPS trace",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          if (state.selectedUid == state.myUid) {
-            TextButton(onClick = { showDelete = true }, enabled = !state.busy) {
-              Text("Delete day", color = MaterialTheme.colorScheme.error)
-            }
-          }
+        Column(modifier = Modifier.fillMaxWidth()) {
+          Text(
+            text = "${"%.2f".format(state.distanceMeters / 1000.0)} km",
+            style = MaterialTheme.typography.titleLarge,
+          )
+          Text(
+            text = "${state.samples.size} samples · GPS trace",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
       }
 
@@ -193,31 +181,6 @@ fun HistoryScreen(
         color = MaterialTheme.colorScheme.outline,
       )
     }
-  }
-
-  if (showDelete) {
-    AlertDialog(
-      onDismissRequest = { showDelete = false },
-      title = { Text("Delete this day?") },
-      text = {
-        Text(
-          "This removes your GPS samples for the selected day. It cannot be undone.",
-        )
-      },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            showDelete = false
-            vm.deleteSelectedDay()
-          },
-        ) {
-          Text("Delete", color = MaterialTheme.colorScheme.error)
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { showDelete = false }) { Text("Cancel") }
-      },
-    )
   }
 }
 

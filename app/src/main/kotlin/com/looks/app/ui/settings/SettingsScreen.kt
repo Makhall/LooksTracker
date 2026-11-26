@@ -1,5 +1,11 @@
 package com.looks.app.ui.settings
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,16 +24,23 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.looks.app.auth.AuthUiState
 import com.looks.app.auth.AuthUser
 import com.looks.app.feature.auth.rememberGoogleIdTokenLauncher
@@ -47,15 +60,35 @@ fun SettingsScreen(
   user: AuthUser,
   state: AuthUiState,
   themeMode: LooksThemeMode,
-  ringOptIn: Boolean,
   onThemeModeChange: (LooksThemeMode) -> Unit,
-  onRingOptInChange: (Boolean) -> Unit,
   onSignOut: () -> Unit,
   onGoogleToken: (String) -> Unit,
   onGoogleError: (String) -> Unit,
   onResendVerification: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
+  val notificationManager = remember(context) {
+    context.getSystemService(NotificationManager::class.java)
+  }
+  var dndGranted by remember {
+    mutableStateOf(notificationManager.isNotificationPolicyAccessGranted)
+  }
+  var backgroundLocationGranted by remember {
+    mutableStateOf(
+      ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+      ) == PackageManager.PERMISSION_GRANTED,
+    )
+  }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    dndGranted = notificationManager.isNotificationPolicyAccessGranted
+    backgroundLocationGranted = ContextCompat.checkSelfPermission(
+      context,
+      Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+  }
   val launchGoogle = rememberGoogleIdTokenLauncher(
     onToken = onGoogleToken,
     onError = onGoogleError,
@@ -150,18 +183,75 @@ fun SettingsScreen(
         )
       }
 
+      LooksSectionLabel("Permissions")
+      LooksCard {
+        LooksStatusRow(
+          title = "Background location",
+          subtitle = "Keeps live sharing on when the screen is off.",
+        ) {
+          LooksStatusPill(
+            text = if (backgroundLocationGranted) "Granted" else "Action needed",
+            tone = if (backgroundLocationGranted) {
+              LooksStatusTone.Positive
+            } else {
+              LooksStatusTone.Warning
+            },
+          )
+        }
+        if (!backgroundLocationGranted) {
+          Spacer(Modifier.height(8.dp))
+          LooksButton(
+            text = "Open app settings",
+            onClick = {
+              context.startActivity(
+                Intent(
+                  Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                  Uri.parse("package:${context.packageName}"),
+                ),
+              )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            variant = LooksButtonVariant.Outlined,
+          )
+          Spacer(Modifier.height(4.dp))
+          Text(
+            "Choose Permissions → Location → Allow all the time.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
       LooksSectionLabel("Ringing")
       LooksCard {
         LooksStatusRow(
-          title = "Allow family to ring my phone",
-          subtitle = "Up to 20 seconds; you can stop it anytime.",
+          title = "Ringing",
+          subtitle = "Family can ring your phone for up to 20 seconds.",
         ) {
-          Switch(
-            checked = ringOptIn,
-            onCheckedChange = onRingOptInChange,
-            enabled = !state.loading,
+          LooksStatusPill(
+            text = if (dndGranted) "DND access on" else "DND access needed",
+            tone = if (dndGranted) LooksStatusTone.Positive else LooksStatusTone.Warning,
           )
         }
+        if (!dndGranted) {
+          Spacer(Modifier.height(8.dp))
+          LooksButton(
+            text = "Grant Do Not Disturb access",
+            onClick = {
+              context.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
+              )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            variant = LooksButtonVariant.Outlined,
+          )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+          "Best effort: alarm volume zero, blocked alarms, or revoked access can still silence the ring.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
 
       Spacer(Modifier.height(4.dp))

@@ -39,6 +39,7 @@ class LooksMessagingService : FirebaseMessagingService() {
       putExtra(RingService.EXTRA_COMMAND_ID, commandId)
       putExtra(RingService.EXTRA_FROM_UID, fromUid)
       putExtra(RingService.EXTRA_FROM_NAME, data["fromName"] ?: "a family member")
+      putExtra(RingService.EXTRA_CIRCLE_ID, data["circleId"])
       putExtra(RingService.EXTRA_EXPIRES_AT, data["expiresAtMs"]?.toLongOrNull() ?: 0L)
     }
 
@@ -56,6 +57,7 @@ class LooksMessagingService : FirebaseMessagingService() {
       putExtra(RingService.EXTRA_COMMAND_ID, commandId)
       putExtra(RingService.EXTRA_FROM_UID, data["fromUid"])
       putExtra(RingService.EXTRA_FROM_NAME, data["fromName"] ?: "a family member")
+      putExtra(RingService.EXTRA_CIRCLE_ID, data["circleId"])
       putExtra(RingService.EXTRA_EXPIRES_AT, data["expiresAtMs"]?.toLongOrNull() ?: 0L)
     }
     val pending = PendingIntent.getForegroundService(

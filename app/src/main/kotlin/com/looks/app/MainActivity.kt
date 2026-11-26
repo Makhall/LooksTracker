@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.looks.app.auth.AuthViewModel
 import com.looks.app.auth.FirebaseAuthRepository
-import com.looks.app.data.UserSettingsRepository
 import com.looks.app.ui.settings.SettingsViewModel
 import com.looks.app.ui.settings.ThemePreferences
 import com.looks.app.ui.theme.LooksTheme
@@ -32,7 +31,7 @@ class MainActivity : ComponentActivity() {
       val settings: SettingsViewModel = viewModel(
         key = "settings-${authState.user?.uid ?: "signed-out"}",
       ) {
-        SettingsViewModel(UserSettingsRepository(), themePreferences)
+        SettingsViewModel(themePreferences)
       }
       val themeMode by settings.themeMode.collectAsStateWithLifecycle()
       LooksTheme(mode = themeMode) {
