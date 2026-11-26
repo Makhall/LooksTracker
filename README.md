@@ -75,9 +75,14 @@ wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
   `660128b58689d7d7d2db9d298b2000a075571b172e89aeb4345b7369914adfc5`
 - Size: 18.8 MB (R8 + arm64 only).
 
-## Test accounts (delete before real use)
+## Accounts after the P9 reset
 
-- `p2.phone.a@looks.invalid`
-- `p2.phone.b@looks.invalid`
+The test accounts were removed and all test circles/places/events/history were
+deleted. The project is empty and ready for real family accounts:
 
-See `docs/RELEASE_CHECKLIST.md` for the zero-billing audit and known gaps.
+1. Sign in with a real Google or email account on each phone.
+2. Create a circle on one phone, invite the other.
+3. Grant location and notification permissions.
+4. Turn on sharing only when you want it.
+
+The release checklist records the reset and the API key restriction.

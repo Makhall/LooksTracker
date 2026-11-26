@@ -51,10 +51,25 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - Worker guards: no auth 401, non-member 403, duplicate 200, implausible 400,
   ring cooldown 429, target opted-out 403.
 
+## Post-release reset (2026-11-26)
+
+- **Google API key restriction applied**: the Android key is limited to package
+  `com.looks.app` with the debug SHA-1 (`d56496d1...`) and release SHA-1
+  (`e79d9e3f...`). Email sign-in and Firestore reads were re-verified on the
+  release build with the restriction active.
+- **Full test-data reset**:
+  - Auth users 0 (test A/B deleted)
+  - Firestore circles 0, users 0, invites 0
+  - RTDB nodes cleared: access, live, presence, sharePrefs, history, events,
+    commands, commandAcks, ringCooldowns, sosCooldowns, sosAcks, viewerSessions
+  - Both release apps cleared to the sign-in screen
+- **Signing backup**: `C:\keys\backup\2026-11-26\` plus
+  `looks-signing-backup-2026-11-26.zip` (ZIP SHA-256
+  `5725d9bbb8815e430ad1058fd8564661fde56a5307a1b99423d06c3c274dfeb3`); move it
+  offline.
+
 ## Known gaps before public/real-family use
 
-- API key restriction in Google Cloud is not applied; restrict the Android key
-  to package `com.looks.app` plus the debug/release SHA-1s.
 - Worker uses the default Firebase Admin SDK service account; a dedicated
   least-privilege account and key rotation are recommended.
 - Invalid FCM tokens are not pruned automatically; old device docs were removed
@@ -64,8 +79,6 @@ Recheck the Firebase and Cloudflare dashboards before inviting more devices.
 - No invitation-revocation UI.
 - Screen-off testing was an 8-minute run, not the full 15/30/60-minute battery
   evaluation.
-- Test accounts, circles, places, events and history remain in the project;
-  delete before real use.
 
 ## Rollback
 

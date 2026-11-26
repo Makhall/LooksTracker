@@ -63,6 +63,14 @@ Never commit `keystore.properties`, the JKS, or the credentials file.
 
 ## Backup
 
-Keep at least two offline copies of the JKS and the credentials file. Losing
-the release key prevents updates to an installed APK. Do not regenerate the key
-for an existing installation.
+Backup created 2026-11-26:
+
+- `C:\keys\backup\2026-11-26\looks-release.jks`
+- `C:\keys\backup\2026-11-26\looks-release-credentials.txt`
+- `C:\keys\backup\looks-signing-backup-2026-11-26.zip`
+  - JKS SHA-256: `65d85eaa3c2667a45033ddebaf824b2b932b4906ed7b195988515162403eeaac`
+  - ZIP SHA-256: `5725d9bbb8815e430ad1058fd8564661fde56a5307a1b99423d06c3c274dfeb3`
+
+Move the ZIP to offline storage. It contains the keystore and the plaintext
+password. Keep at least two offline copies. Do not regenerate the key for an
+existing installation.
