@@ -6,7 +6,7 @@
 > phone. The installed P9 release is unchanged. The recorded P9 SHA-256 is the
 > release evidence; rebuild from commit `558c7c0` to reproduce a P9 artifact.
 > Phase 1 check: 19.58 MB, SHA-256
-> `b140133f58037b2371ff84e2fecf3f2d9585d73d5de1b4e70f54d11e842a13d7`.
+> `c0e778dd54f70b9d79e8ae8f570269b8fb398e23feb02c7c57756b7206276586`.
 
 ## Artifact
 
