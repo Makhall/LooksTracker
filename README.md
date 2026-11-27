@@ -4,6 +4,14 @@ Android (Kotlin/Jetpack Compose) with Firebase Spark and Cloudflare Workers Free
 Consent-based live location, geofence alerts, remote ring, history and
 temporary sharing for a small private circle.
 
+> **Reset status (2026-11-27):** the application and Worker source trees were
+> removed locally to create a clean foundation for a fresh implementation. The
+> previous implementation is preserved in git tag `pre-cleanup-2026-11-27` and
+> in the backups listed in `docs/CLEANUP_REPORT.md`. The Firebase project and
+> the deployed Cloudflare Worker are still live and were not modified. Local
+> Firebase rules are default-deny templates; do not deploy them until the new
+> rules are implemented and reviewed.
+
 ## Architecture
 
 ```
@@ -21,11 +29,15 @@ OpenFreeMap vector tiles (Liberty/Dark) via MapLibre
 
 ## Repository layout
 
-- `app/` — Android application
-- `cloudflare-worker/` — Worker source and `wrangler.toml`
-- `firebase/` — Firestore/RTDB rules and emulator tests
+- `app/` — Android application configuration (`google-services.json` retained;
+  source reset)
+- `cloudflare-worker/` — Worker configuration (`wrangler.toml`, `package.json`;
+  source reset)
+- `firebase/` — default-deny rules templates, empty indexes and emulator test
+  dependency lockfile
 - `docs/` — architecture, signing, auth, circles, live map, background,
-  places/FCM, ring, history, privacy, install, release, maintenance
+  places/FCM, ring, history, privacy, install, release, maintenance and the
+  cleanup report
 
 ## Prerequisites
 
@@ -36,6 +48,9 @@ OpenFreeMap vector tiles (Liberty/Dark) via MapLibre
 - Two Android phones for UAT
 
 ## Build and test
+
+The source tree is intentionally absent after the reset. The commands below
+apply once the fresh implementation has been added.
 
 ```powershell
 .\gradlew.bat assembleDebug
@@ -60,6 +75,10 @@ firebase emulators:exec --project demo-looks --only firestore,database `
 See `docs/SIGNING.md` and `docs/RELEASE_CHECKLIST.md`.
 
 ## Backend deployment
+
+The deployed Worker and remote Firebase resources are unchanged. Do not run the
+commands below while the local rules are default-deny or while the Worker source
+is absent; implement and review the new rules and Worker first.
 
 ```powershell
 firebase deploy --only firestore:rules,database --project looks-b3c51
