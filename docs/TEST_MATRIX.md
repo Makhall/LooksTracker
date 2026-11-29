@@ -33,6 +33,7 @@
 | Production rules/indexes/RTDB deploy | pass: `firebase deploy` completed |
 | Production Worker deploy + secret | pass: `/health` reports `serviceAccountConfigured:true` |
 | Production smoke test | pass: anonymous auth, profile, Worker circle + ACL, RTDB live, Firestore history; test data deleted |
+| GitHub publication | pass: `v2.0.0-rc1` pre-release with APK and SHA-256 asset; asset digest matches local hash |
 
 ## Physical-device gates (pending)
 

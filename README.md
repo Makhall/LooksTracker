@@ -351,7 +351,8 @@ admin SDK key in `C:\looks` should be moved to a secret store.
 - Signed APK: `dist/Looks-2.0.0.apk`
 - SHA-256: `44f23a0b25bbe9545cb0f09e2fc1f215c39d566cf462218fbdbcd89674a9cb0e`
 - Worker: `https://looks-api-v2.siddiqmakhalli17.workers.dev`
-- Published: `v2.0.0-rc1` pre-release
+- Repository: [`Makhall/LooksTracker`](https://github.com/Makhall/LooksTracker)
+- Published: [`v2.0.0-rc1` pre-release](https://github.com/Makhall/LooksTracker/releases/tag/v2.0.0-rc1)
 - Verify: `apksigner verify --verbose dist/Looks-2.0.0.apk`
 - Release docs: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md),
   [`docs/INSTALL.md`](docs/INSTALL.md),

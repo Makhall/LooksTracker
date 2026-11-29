@@ -1,7 +1,9 @@
 # Looks 2.0.0-rc1 release notes
 
-Published pre-release for the private-circle build. Signed with the Looks
-release key and built against the deployed Firebase project and Worker.
+Published pre-release for the private-circle build:
+<https://github.com/Makhall/LooksTracker/releases/tag/v2.0.0-rc1>. Signed with
+the Looks release key and built against the deployed Firebase project and
+Worker.
 
 ## Highlights
 

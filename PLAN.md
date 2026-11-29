@@ -1394,7 +1394,7 @@ physical lock-screen/DND/alarm-volume tests, actual FCM delivery, OEM behavior.
 - [x] Accessibility pass (200% font scale, member-chip semantics, scrollable ring/sheet; TalkBack manual pass still pending).
 - [x] Privacy policy, install guide, known issues, security notes and test matrix.
 - [x] Signing, `assembleRelease`, `apksigner verify`, SHA-256.
-- [ ] GitHub Release + Obtainium publication (docs prepared; release not published).
+- [x] GitHub Release + Obtainium publication (`v2.0.0-rc1` pre-release published).
 
 **Phase 8 result:** added the 200% font-scale fixes, member-chip accessibility
 semantics, scrollable ring/member-sheet layouts, and a Home **Reconnect** action
@@ -1411,7 +1411,8 @@ two-phone/physical-device gates, and the 7-day soak. Firestore rules/indexes,
 RTDB rules and Worker `looks-api-v2` were deployed; the Worker secret was
 configured and a production smoke test created a circle, mirrored ACL, wrote
 live state and history, then cleaned up. The signed APK is published as a
-pre-release. Screenshots: `Looks-Phase8-FontScale.png`,
+pre-release at <https://github.com/Makhall/LooksTracker/releases/tag/v2.0.0-rc1>.
+Screenshots: `Looks-Phase8-FontScale.png`,
 `Looks-Phase8-SettingsFontScale.png`.
 
 **Exit:** signed APK, release notes, no P0 bugs, quotas under 50% of Spark.
