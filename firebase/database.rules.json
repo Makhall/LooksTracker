@@ -1,6 +1,87 @@
 {
   "rules": {
     ".read": false,
-    ".write": false
+    ".write": false,
+
+    "acl": {
+      "$cid": {
+        ".read": false,
+        ".write": false
+      }
+    },
+
+    "live": {
+      "$cid": {
+        ".read": "auth != null && root.child('acl').child($cid).child(auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('acl').child($cid).child(auth.uid).exists()",
+          "state": {
+            ".validate": "newData.hasChildren(['lat','lng','ts']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('ts').isNumber() && newData.child('ts').val() > 0"
+          },
+          "online": {
+            ".validate": "newData.isBoolean()"
+          },
+          "liveMode": {
+            ".validate": "newData.isBoolean()"
+          },
+          "liveUntil": {
+            ".validate": "newData.isNumber() || newData.val() === null"
+          }
+        }
+      }
+    },
+
+    "presence": {
+      "$cid": {
+        ".read": "auth != null && root.child('acl').child($cid).child(auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('acl').child($cid).child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['online','lastSeen']) && newData.child('online').isBoolean() && newData.child('lastSeen').isNumber()"
+        }
+      }
+    },
+
+    "watch": {
+      "$cid": {
+        "$targetUid": {
+          ".read": "auth != null && auth.uid === $targetUid",
+          "$viewerUid": {
+            ".read": "auth != null && auth.uid === $viewerUid",
+            ".write": "auth != null && auth.uid === $viewerUid && root.child('acl').child($cid).child(auth.uid).exists() && root.child('acl').child($cid).child($targetUid).exists()",
+            ".validate": "newData.hasChildren(['ts','expiresAt']) && newData.child('ts').isNumber() && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() <= now + 180000"
+          }
+        }
+      }
+    },
+
+    "commands": {
+      "$targetUid": {
+        ".read": "auth != null && auth.uid === $targetUid",
+        "$cmdId": {
+          ".write": "auth != null && (auth.uid === $targetUid || (root.child('acl').child(newData.child('cid').val()).child(auth.uid).exists() && root.child('acl').child(newData.child('cid').val()).child($targetUid).exists() && !data.exists() && newData.child('fromUid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['type','fromUid','cid','ts']) && newData.child('type').isString() && (newData.child('type').val() === 'ring' || newData.child('type').val() === 'locate_now') && newData.child('ts').isNumber()"
+        }
+      }
+    },
+
+    "events": {
+      "$cid": {
+        ".read": "auth != null && root.child('acl').child($cid).child(auth.uid).exists()",
+        "$eventId": {
+          ".write": "auth != null && root.child('acl').child($cid).child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['type','actorUid','ts']) && newData.child('actorUid').val() === auth.uid && newData.child('ts').isNumber() && (newData.child('type').val() === 'geofence_enter' || newData.child('type').val() === 'geofence_exit' || newData.child('type').val() === 'low_battery')"
+        }
+      }
+    },
+
+    "tokens": {
+      "$uid": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $uid",
+        "$deviceId": {
+          ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().length > 0 && newData.child('token').val().length < 4096 && newData.child('updatedAt').isNumber()"
+        }
+      }
+    }
   }
 }

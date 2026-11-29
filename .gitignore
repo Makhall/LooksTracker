@@ -3,6 +3,7 @@
 /.kotlin/
 /.wrangler/
 /local.properties
+/.idea/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -25,3 +26,5 @@ keystore.properties
 *.jks
 *.keystore
 *-debug.log
+
+/dist/

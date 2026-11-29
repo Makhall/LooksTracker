@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -6,6 +7,14 @@ val keystoreProperties = Properties().apply {
     keystorePropertiesFile.inputStream().use { load(it) }
   }
 }
+
+val useEmulator = (project.findProperty("looksUseEmulator") as String?)?.toBoolean() ?: false
+val workerBaseUrl = (project.findProperty("looksWorkerUrl") as String?)
+  ?: if (useEmulator) {
+    "http://10.0.2.2:8787"
+  } else {
+    "https://looks-api-v2.example.workers.dev"
+  }
 
 plugins {
   alias(libs.plugins.android.application)
@@ -31,34 +40,48 @@ android {
 
   defaultConfig {
     applicationId = "com.looks.app"
-    minSdk = 29
+    minSdk = 26
     targetSdk = 36
-    versionCode = (project.findProperty("looksVersionCode") as String?)?.toInt() ?: 1
-    versionName = (project.findProperty("looksVersionName") as String?) ?: "1.0.0"
+    versionCode = 19
+    versionName = "2.0.0"
+
+    buildConfigField("String", "WORKER_BASE_URL", "\"$workerBaseUrl\"")
+
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
     ndk {
-      abiFilters.add("arm64-v8a")
+      // Keep x86_64 for the local emulator; ARM ABIs cover the phones.
+      abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     }
   }
 
   buildTypes {
+    debug {
+      versionNameSuffix = "-debug"
+      buildConfigField("boolean", "USE_EMULATOR", useEmulator.toString())
+    }
     release {
       if (keystorePropertiesFile.exists()) {
         signingConfig = signingConfigs.getByName("release")
       }
       isMinifyEnabled = true
       isShrinkResources = true
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro"
+      )
+      buildConfigField("boolean", "USE_EMULATOR", "false")
     }
   }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
+
   buildFeatures {
     compose = true
-    aidl = false
-    buildConfig = false
-    shaders = false
+    buildConfig = true
   }
 
   packaging {
@@ -69,7 +92,9 @@ android {
 }
 
 kotlin {
-  jvmToolchain(17)
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_17)
+  }
 }
 
 dependencies {
@@ -77,54 +102,45 @@ dependencies {
   implementation(composeBom)
   androidTestImplementation(composeBom)
 
-  // Core Android dependencies
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.core.splashscreen)
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.androidx.datastore.preferences)
 
-  // Firebase
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.auth)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.database)
   implementation(libs.firebase.messaging)
+  implementation(libs.firebase.appcheck.playintegrity)
 
-  // Google sign-in via Credential Manager
-  implementation(libs.androidx.credentials)
-  implementation(libs.androidx.credentials.play.services.auth)
-  implementation(libs.googleid)
+  implementation(libs.play.services.location)
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.okhttp)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.maplibre)
 
-  // Arch Components
-  implementation(libs.androidx.lifecycle.runtime.compose)
-  implementation(libs.androidx.lifecycle.viewmodel.compose)
-
-  // Compose
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.core)
-  // Tooling
+  implementation(libs.androidx.navigation3.ui)
+  implementation(libs.androidx.navigation3.runtime)
+  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
   debugImplementation(libs.androidx.compose.ui.tooling)
-  // Instrumented tests
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
 
-  // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
-
-  // Navigation
-  implementation(libs.androidx.navigation3.ui)
-  implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 }

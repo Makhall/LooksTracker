@@ -1,66 +1,91 @@
-﻿# Install and user guide (Looks 1.0.1)
+# Install and first run
 
 ## Requirements
 
-- Android 10 or newer, arm64 device.
-- Two phones for a family circle.
-- Google Play services for FCM and Google Sign-In.
+- Android 8.0 (API 26) or newer. API 26/27 are guarded but the current test
+  device is API 37.
+- A phone with Google Play services for FCM and `Geocoder`. MapLibre and
+  OpenFreeMap do not need a Google Maps API key.
+- A circle invitation from the owner (6-digit PIN, single use, 10 minutes).
 
-## Install
+## Install from a GitHub release
 
-1. Copy `app-release.apk` to the phone.
-2. Open it and allow "Install unknown apps" for the file manager/browser.
-3. Install and open **Looks**.
-4. Alternative: `adb install -r app-release.apk`.
+1. Download `Looks-<version>.apk` and `Looks-<version>.apk.sha256` from the
+   release page.
+2. Verify the checksum (PowerShell):
 
-The APK is signed with the project release key. Future updates must be signed
-with the same key.
+   ```powershell
+   Get-FileHash .\Looks-2.0.0.apk -Algorithm SHA256
+   ```
+
+   Compare it with the published file.
+3. Open the APK. Allow "Install unknown apps" for the browser or file manager
+   if Android asks.
+4. If an older Looks build is installed with a different signing key, uninstall
+   it first. Uninstalling destroys the anonymous identity; ask the owner for a
+   new PIN.
+
+## Obtainium
+
+1. Install Obtainium.
+2. Add the Looks GitHub repository URL.
+3. Select the APK asset from releases and enable update checks.
+4. Keep the same signing key so Android can update in place. A reinstall with a
+   different key requires uninstalling and creates a new identity.
 
 ## First run
 
-1. Sign in with Google or email/password.
-2. Allow notifications (Android 13+) and location permissions.
-3. Create a circle (Circles -> Create circle) or join with the owner's 6-digit PIN.
-4. Open the circle -> Live map.
-5. Turn on **Share my location** or use **Sharing options -> 15 min / 1 hour**.
+1. Tap **Get started**. Looks creates an anonymous Firebase identity.
+2. Choose a display name, emoji and colour. The name and emoji are visible to
+   your circle.
+3. Allow notifications, location, background location and activity recognition.
+   Allow Do Not Disturb access and full-screen alerts if you want ring to work
+   over the lock screen. These are optional and can be changed in Settings.
+4. Create a circle or join one with a 6-digit PIN.
+5. Tap **Start sharing** on Home. Android shows a persistent foreground-service
+   notice while sharing is on.
 
-## Daily use
+## Owner flow
 
-- **Live map**: member markers, accuracy, battery, freshness, recenter.
-- **Places**: add a place from Alerts (circle picker), long-press the map or
-  use a member's current location, set radius and receive arrival/departure
-  alerts.
-- **History**: seven-day GPS trace with addresses and stop/drive timeline.
-- **Ring**: a circle member can ring you for up to 20 seconds; full-screen
-  alerts wake the lock screen, and DND access keeps the alarm stream working.
-- **Stop sharing**: leave the circle. There is no per-circle sharing toggle.
+1. Create the circle and enter its name.
+2. Open **Manage** and generate a PIN.
+3. Share the PIN with the person you trust. It is single use and expires after
+   10 minutes.
+4. The member appears after joining. You can remove a stale member and issue a
+   new PIN.
 
-## Phone settings (important on Xiaomi/Redmi)
+## Member flow
 
-- Battery -> App battery saver -> **No restrictions** for Looks.
-- Autostart: allow Looks.
-- Lock the app in recents if the OEM kills background services.
-- Keep Google Play services unrestricted for FCM.
-- Without these, Android/OEM may stop location updates or delay pushes.
+1. Enter the PIN under **Join with a PIN**.
+2. Tap **Start sharing**.
+3. Open **Open live map** to see the circle, tap a member chip for details, and
+   use Ring, Locate now, Live Watch and History.
 
 ## Troubleshooting
 
-| Symptom | Check |
-|---|---|
-| Location stale | GPS on, precise location permission, sharing on, battery restriction |
-| No alerts | Notification permission, FCM/Play services, battery saver, force-stop |
-| Map blank | Internet; OpenFreeMap availability; coordinates still shown in cards |
-| Ring not heard | Full-screen alerts permission, volume/DND, force-stopped app |
-| Cannot install update | Same signing key; uninstall only if you accept data loss |
+- **No location:** allow precise location and background location. On Android
+  11+, choose **Allow all the time** in app settings.
+- **Sharing stops in the background:** set Looks to **Unrestricted** in battery
+  settings and allow autostart on Xiaomi/Samsung/OnePlus-style ROMs.
+- **No ring or silent ring:** allow notifications, Do Not Disturb access and
+  full-screen alerts; raise alarm volume; check that the phone is not in total
+  silence.
+- **Ring does not wake the screen:** Android 14+ may show a heads-up
+  notification instead when the phone is unlocked. On the lock screen the
+  full-screen activity is used.
+- **No push while the app is closed:** the current build has not been deployed
+  with the Worker service-account secret. In-app command listening works while
+  the app or tracking service is alive.
+- **Reinstalled the app:** the anonymous identity is gone. Ask the owner to
+  remove the old member and issue a new PIN.
 
-## Uninstall and data
+## Production deployment gate
 
-Uninstalling removes local app data. Server data (profile, circle, history,
-places, events) remains until deleted. Before uninstalling, stop sharing,
-delete history you want removed, and leave circles you no longer need.
+This build is a release candidate. Before distributing it:
 
-## Limitations
-
-Best-effort only. Do not rely on Looks for emergencies. Powered-off or
-force-stopped phones cannot report location or be rung.
-
+- deploy `firebase/firestore.rules`, `firebase/firestore.indexes.json` and
+  `firebase/database.rules.json`;
+- deploy the Worker and configure `GOOGLE_SERVICE_ACCOUNT_JSON`;
+- build the APK with the real `-PlooksWorkerUrl=...`;
+- complete two-phone UAT and the physical-device checks in
+  `docs/KNOWN_ISSUES.md`.

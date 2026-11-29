@@ -1,11 +1,21 @@
-name = "looks-worker"
-main = "src/index.js"
-compatibility_date = "2026-11-01"
-workers_dev = true
+name = "looks-api-v2"
+main = "src/index.ts"
+compatibility_date = "2026-11-27"
 
+# Keep the existing `looks-worker` deployment untouched until the rebuild
+# passes two-phone UAT. This Worker is a separate, versioned deployment.
 [vars]
 FIREBASE_PROJECT_ID = "looks-b3c51"
-RTDB_URL = "https://looks-b3c51-default-rtdb.asia-southeast1.firebasedatabase.app"
+FIREBASE_DATABASE_URL = "https://looks-b3c51-default-rtdb.asia-southeast1.firebasedatabase.app"
+APP_NAME = "Looks API v2"
+FIREBASE_EMULATOR = "false"
+FIRESTORE_EMULATOR_URL = "http://127.0.0.1:8080"
+RTDB_EMULATOR_URL = "http://127.0.0.1:9000"
 
-# Secret (never commit): GOOGLE_SERVICE_ACCOUNT_JSON
-#   wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
+# Secrets (set with `wrangler secret put`, never commit):
+#   GOOGLE_SERVICE_ACCOUNT_JSON
+#
+# Local emulator mode: set FIREBASE_EMULATOR="true" in .dev.vars.
+
+[triggers]
+crons = ["17 3 * * *"]

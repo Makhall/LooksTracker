@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local `wrangler dev`; never commit .dev.vars.
+# Use the Firebase service account JSON as a single-line value.
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"looks-b3c51","private_key_id":"replace-me","private_key":"-----BEGIN PRIVATE KEY-----\nreplace-me\n-----END PRIVATE KEY-----\n","client_email":"replace-me@looks-b3c51.iam.gserviceaccount.com","client_id":"replace-me","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token"}

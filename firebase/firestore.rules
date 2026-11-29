@@ -1,8 +1,98 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default deny. Add the fresh implementation's rules before deploying.
-    match /{document=**} {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(cid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/circles/$(cid)/members/$(request.auth.uid));
+    }
+
+    function validPlace(p) {
+      return p.name is string
+        && p.name.size() >= 1 && p.name.size() <= 40
+        && p.lat is number && p.lat >= -90 && p.lat <= 90
+        && p.lng is number && p.lng >= -180 && p.lng <= 180
+        && p.radiusM is number && p.radiusM >= 100 && p.radiusM <= 1000
+        && p.notifyEnter is bool
+        && p.notifyExit is bool;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 30;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 30
+        && !request.resource.data.diff(resource.data)
+             .affectedKeys().hasAny(['circleIds', 'createdAt']);
+      allow delete: if false;
+    }
+
+    match /circles/{cid} {
+      allow read: if isMember(cid);
+      allow create, delete: if false;
+
+      allow update: if isMember(cid)
+        && resource.data.ownerUid == request.auth.uid
+        && !request.resource.data.diff(resource.data)
+             .affectedKeys().hasAny(['ownerUid', 'memberUids', 'memberCount', 'createdAt']);
+
+      match /members/{uid} {
+        allow read: if isMember(cid);
+        allow create, delete: if false;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data)
+               .affectedKeys()
+               .hasOnly(['displayName', 'avatarEmoji', 'avatarColor',
+                         'shareLocation', 'shareHistory', 'liveWatchAllowed'])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 30;
+      }
+
+      match /places/{placeId} {
+        allow read: if isMember(cid);
+        allow create: if isMember(cid)
+          && request.resource.data.createdBy == request.auth.uid
+          && validPlace(request.resource.data);
+        allow update: if isMember(cid)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && validPlace(request.resource.data);
+        allow delete: if isMember(cid);
+      }
+
+      match /historyPoints/{pointId} {
+        allow read: if isMember(cid);
+        allow create: if isMember(cid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.lat is number
+          && request.resource.data.lat >= -90
+          && request.resource.data.lat <= 90
+          && request.resource.data.lng is number
+          && request.resource.data.lng >= -180
+          && request.resource.data.lng <= 180;
+        // Idempotent retries of a member's own point are allowed; other
+        // members cannot rewrite someone else's trail.
+        allow update: if isMember(cid)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if isMember(cid)
+          && resource.data.uid == request.auth.uid;
+      }
+    }
+
+    match /invites/{code} {
       allow read, write: if false;
     }
   }

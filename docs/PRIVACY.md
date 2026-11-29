@@ -1,64 +1,88 @@
-﻿# Looks privacy policy (private family use)
+# Looks privacy policy
 
-Looks is a private, consent-based location-sharing app for a small family
-circle. It is **not** an emergency service or a guaranteed tracking system.
+Last updated: 28 November 2026
 
-## Data collected
+Looks is a private location-sharing app for a small, invite-only circle. This
+policy describes the data the app handles and the choices you have. It is a
+project policy for a self-hosted/private build, not a legal opinion.
 
-- Account: email, display name, photo URL (if Google), sign-in providers.
-- Device: FCM token, device label, notification/ring preferences.
-- Location: live coordinates, accuracy, speed, motion, battery state.
-- History (opt-in): sampled GPS points for up to 7 days.
-- Places: names, coordinates, radius, alert settings.
-- Events: arrivals/departures and ring commands.
+## What Looks collects
 
-## Why
+- **Anonymous identity:** a Firebase anonymous user ID, the display name,
+  emoji and colour you choose, and the circles you belong to. There is no
+  email, phone number, password or social login.
+- **Location while sharing:** precise or approximate coordinates, accuracy,
+  speed, heading, provider, mock-location flag and timestamps when you turn on
+  location sharing or a member requests Locate now.
+- **Device status:** battery level, charging state, network type, motion state
+  and online/last-seen presence while sharing.
+- **History:** sampled location points kept for 7, 30 or 90 days according to
+  your setting. The default is 7 days.
+- **Places:** names, coordinates, radius and alert settings you save.
+- **Commands and events:** ring/locate requests, arrival/departure events and
+  Live Watch heartbeats.
+- **Push token:** a Firebase Cloud Messaging token tied to this installation,
+  used only to deliver ring/locate and circle events.
+- **Local app data:** theme, retained permissions, last-known location and
+  command cooldowns on the device.
 
-To show consenting circle members each other's approximate location, send
-arrival/departure alerts, and support ring within the circle.
+## Where it is stored
+
+- Firebase Authentication, Cloud Firestore and Firebase Realtime Database
+  (project `looks-b3c51`) store the data above.
+- A Cloudflare Worker verifies circle membership and sends push messages. It
+  keeps short-lived rate-limit counters in memory.
+- Firebase Cloud Messaging delivers push messages to the device.
+- Addresses for the map and history are resolved on the device with Android
+  `Geocoder`. The platform provider may receive the coordinates to perform the
+  lookup; Looks does not store the resolved address in Firebase.
 
 ## Who can see it
 
-Only signed-in members of the same circle, and only while the owner's sharing
-settings allow it. Live location reads require the server-side access mirror
-and an unexpired share. History requires the owner's visibility toggle.
-Strangers, non-members and former members are denied by security rules.
+- Only members of your circle can read your live state, history, places and
+  events. Circle membership is enforced by Firebase security rules and RTDB ACL
+  entries.
+- The circle owner can remove members. A removed member loses access.
+- Looks does not sell data, show ads or include third-party analytics SDKs.
+- Do Not Disturb access, notification permission and full-screen alert
+  permission are used only for ring alerts and can be revoked in Android
+  Settings.
 
-## Retention
+## Retention and deletion
 
-- Live location is overwritten; it is removed when sharing stops.
-- History: 7 days, then pruned; the owner can delete a day at any time.
-- Events and commands: 7-day expiry.
-- Account/profile data remains until deleted by the owner.
-
-## Controls
-
-- Sharing is off by default.
-- Stop or pause sharing at any time; temporary shares expire server-side.
-- History recording and visibility are independent opt-ins.
-- Leave a circle, remove members, sign out, or delete history.
-- Notifications show while tracking is active.
-
-## Third parties
-
-- Google Firebase (Auth, Firestore, RTDB, FCM) — Spark plan, no billing.
-- Cloudflare Workers Free — event relay and FCM sender.
-- OpenFreeMap vector tiles (OpenMapTiles/OpenStreetMap data) - map display; standard tile and font requests include device IP.
-
-No ads, analytics SDKs, data selling, or public discovery.
+- Live state is overwritten as new fixes arrive; presence is marked offline.
+- History is deleted automatically when it is older than the selected retention
+  window. Cleanup is best effort and runs when the app opens.
+- **Delete my history** removes your history points in the current circle.
+- **Leave circle** removes your membership; when the last member leaves, the
+  circle and its data are deleted by the Worker.
+- Uninstalling or clearing app data destroys the anonymous identity. Looks
+  cannot recover it; the owner must remove the stale member and issue a new
+  PIN.
+- There is no email/password account to delete. A full account-deletion endpoint
+  is not included in this build.
 
 ## Security
 
-HTTPS only; Firebase ID tokens verified server-side; default-deny rules; no
-location in push payloads; service credentials held as Worker secrets.
+- Traffic uses HTTPS/WSS. Release builds do not allow cleartext traffic.
+- Firebase security rules restrict reads/writes to circle members and the
+  current user.
+- The Worker verifies Firebase ID tokens and checks circle membership before
+  sending a push.
+- No system can guarantee delivery or audio. Do Not Disturb, alarm volume,
+  OEM battery policy, network loss and a powered-off phone can delay or block a
+  ring. Looks shows the sender and always provides a Stop action.
+- App Check is wired for release but not enforced in this build, so a sideloaded
+  APK remains usable without Play Integrity attestation.
 
-## Limitations
+## Children
 
-Best-effort delivery. Do not rely on Looks for emergencies. Call local emergency
-services. A powered-off or force-stopped phone cannot be tracked or rung.
+Looks is intended for a private family or friend circle. A parent or guardian
+should manage a child's device and explain location sharing. The app does not
+know ages and does not provide a separate child account.
 
-## Contact
+## Changes and contact
 
-The project owner controls the Firebase project and the Cloudflare Worker.
-
-
+This policy may change when the app changes. The current version is shown in
+Settings. For a private deployment, use the operator contact published with the
+release.

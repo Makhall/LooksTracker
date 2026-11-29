@@ -15,14 +15,6 @@
       },
       "oauth_client": [
         {
-          "client_id": "836503783543-t6vvu3ei00d5u8p2u06bld1ogdrc3275.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.looks.app",
-            "certificate_hash": "d56496d1b2059b023ae766cef0972045a8f7af3a"
-          }
-        },
-        {
           "client_id": "836503783543-e03qupe0io4u94gtq5pdq94oined0hbh.apps.googleusercontent.com",
           "client_type": 3
         }
