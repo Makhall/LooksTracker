@@ -1,17 +1,16 @@
 # Known issues and release gates
 
-## Release blockers
+## Pre-release gates
 
-- **Production rules/indexes are not deployed.** The signed APK uses
-  `looks-b3c51`; profile creation and circle reads require the rules in
-  `firebase/` to be deployed. Do not distribute to testers before this.
-- **Worker URL and service-account secret are not configured.** The release
-  build's default `WORKER_BASE_URL` is a placeholder. Build with
-  `-PlooksWorkerUrl=https://<worker-host>` after deploying `looks-api-v2`, and
-  set `GOOGLE_SERVICE_ACCOUNT_JSON` so FCM push works.
-- **FCM push is not verified end to end.** Tokens register and the Worker
-  builds the request, but `/v1/ring` and `/v1/locate` return `pushed: 0` until
-  the secret is present.
+Production Firestore rules/indexes, RTDB rules and Worker `looks-api-v2` are
+deployed; the Worker service-account secret is configured. The APK is built
+with the real Worker URL. The following gates still apply to the published
+`v2.0.0-rc1` pre-release:
+
+- **FCM push is not verified end to end.** Tokens register and the Worker is
+  configured, but a real push to a backgrounded/killed app still needs two
+  devices.
+- **Physical-device and soak testing** (below) has not been completed.
 
 ## Physical-device and soak gates
 
@@ -60,9 +59,8 @@
   emulator's RTDB socket sometimes stays down until the app process is
   restarted. Firestore/location writes and process-death recovery work. A
   physical-device network-handover test is still required.
-- **Release APK URL:** `dist/Looks-2.0.0.apk` is a signing/R8 candidate built
-  with the placeholder Worker URL. Rebuild with `-PlooksWorkerUrl=...` after
-  deploying the Worker.
+- **Release URL:** rebuild with `-PlooksWorkerUrl=...` only if the Worker host
+  changes.
 
 ## Verification snapshot
 

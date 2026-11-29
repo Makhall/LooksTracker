@@ -6,7 +6,7 @@
 |---|---|
 | Version | 1.9 |
 | Date | 28 November 2026 |
-| Status | Phases 1-8 implementation complete; signed release candidate built; physical/soak/deployment gates pending |
+| Status | Phases 1-8 implementation complete; v2.0.0-rc1 pre-release published; physical/soak gates pending |
 | Revision | Chat removed; history screen with timeline/trail/detail address; live-card address; check-in/SOS removed; anonymous-only; 6-digit PIN; minSdk 26 |
 | App | **Looks** |
 | Repository | `C:\looks\LooksTracker` |
@@ -84,7 +84,7 @@ The code root is `C:\looks\LooksTracker`. It is **not a blank project**:
 - Gradle, version catalog, Firebase config, Worker config, signing config and docs were retained; the `app/`, `cloudflare-worker/`, `docs/` and `firebase/` source trees are empty or reset.
 - `git status` shows the previous source files as deleted in the working tree. The last commit is `17e5a2f Reset local project to clean foundation`; the previous implementation is preserved in tag `pre-cleanup-2026-11-27` and in the backups listed in the prior `docs/CLEANUP_REPORT.md`.
 - The Firebase project and the deployed Cloudflare Worker are still live and were not modified by the reset.
-- `firebase/database.rules.json` and `firebase/firestore.rules` now implement section 6 and pass 11/11 emulator tests (including places). They are **not deployed** to `looks-b3c51`; do not deploy until UAT is complete.
+- `firebase/database.rules.json` and `firebase/firestore.rules` implement section 6 and pass 11/11 emulator tests (including places). They were deployed to `looks-b3c51` on 29 November 2026 for the published pre-release; physical UAT is still pending.
 - The existing Firebase Auth project has Google and email/password enabled, a web OAuth client, and prior test accounts. This plan uses **anonymous auth only**: disable the other providers, remove the Credential Manager/Google ID dependencies, and expect old circles keyed by old UIDs to be invisible unless the data is migrated.
 - Prior design decisions included forced always-on sharing, a 6-digit PIN and a 7-day history. This plan keeps the 6-digit PIN, adds per-member sharing controls, a dedicated history screen with timeline/trail/detail address, keeps 7-day default history (30/90 optional) and Live Watch, switches to anonymous-only auth, removes SOS, check-in and chat, and lowers the minimum to Android 8. Treat the prior docs as reference, not as the specification.
 - `C:\looks\LooksTracker` is currently a dirty working tree. Do not run `git checkout .`, `git clean`, or restore the tag without the owner's explicit approval.
@@ -1403,17 +1403,20 @@ process-death auto-resume, reboot resume notification and auto-resume after
 opening the app. Built signed `versionCode 19` / `versionName 2.0.0` with R8;
 `apksigner verify` reports APK Signature Scheme v2 with the Looks RSA 4096
 certificate; SHA-256
-`81284f5ad71a6ffc1ee1b925ba5dc18bc1140aaeaf3b73a39381a113b78f5f2b`.
+`44f23a0b25bbe9545cb0f09e2fc1f215c39d566cf462218fbdbcd89674a9cb0e`.
 Added `docs/PRIVACY.md`, `INSTALL.md`, `KNOWN_ISSUES.md`, `SECURITY.md`,
 `TEST_MATRIX.md` and `RELEASE_NOTES.md`. Remaining gates: physical battery/OEM/
 lock-screen/network-handover tests, TalkBack pass, 7-day/10-device staging soak,
-production rules/index/Worker deployment, real Worker URL, and GitHub release
-publication. Screenshots: `Looks-Phase8-FontScale.png`,
+two-phone/physical-device gates, and the 7-day soak. Firestore rules/indexes,
+RTDB rules and Worker `looks-api-v2` were deployed; the Worker secret was
+configured and a production smoke test created a circle, mirrored ACL, wrote
+live state and history, then cleaned up. The signed APK is published as a
+pre-release. Screenshots: `Looks-Phase8-FontScale.png`,
 `Looks-Phase8-SettingsFontScale.png`.
 
 **Exit:** signed APK, release notes, no P0 bugs, quotas under 50% of Spark.
-*(Signed APK and release notes met. Physical-device, soak, quota and deployment
-gates remain, so this is a release candidate rather than a public release.)*
+*(Signed APK, deployment and release notes met. Physical-device, soak and quota
+gates remain, so the publication is a pre-release.)*
 
 ### Estimate summary
 

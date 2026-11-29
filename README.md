@@ -8,7 +8,7 @@ Worker. The full product/architecture plan is at [`PLAN.md`](PLAN.md).
 > new rules or Worker over the existing live services until two-phone UAT
 > passes.
 
-## Current status - Phases 1-8 release candidate
+## Current status - Phases 1-8 release candidate (published pre-release)
 
 Implemented:
 
@@ -322,8 +322,9 @@ Local Phase 2 verification against the Auth, Firestore and RTDB emulators:
 reused PIN returned `410 PIN_USED`; repeated wrong PINs returned
 `429 RATE_LIMITED`; `/health` returned `200` with
 `serviceAccountConfigured: false`, and `/v1/me` returned `401` without a
-Firebase ID token. The service account secret is intentionally not configured
-yet. The join rate limiter is in-memory per Worker instance (5 attempts per user
+Firebase ID token. That local check ran before the production secret was
+configured; the deployed Worker now reports `serviceAccountConfigured: true`.
+The join rate limiter is in-memory per Worker instance (5 attempts per user
 and 20 per IP per 10 minutes); a durable limiter is a deployment follow-up.
 Phase 7 `/v1/ring` and `/v1/locate` returned `200` with
 `pushConfigured: false` and `pushed: 0`, then `429 RING_COOLDOWN` /
@@ -348,7 +349,9 @@ admin SDK key in `C:\looks` should be moved to a secret store.
 - This release candidate uses `versionCode 19`, `versionName 2.0.0`
 - Release build uses R8 and resource shrinking
 - Signed APK: `dist/Looks-2.0.0.apk`
-- SHA-256: `81284f5ad71a6ffc1ee1b925ba5dc18bc1140aaeaf3b73a39381a113b78f5f2b`
+- SHA-256: `44f23a0b25bbe9545cb0f09e2fc1f215c39d566cf462218fbdbcd89674a9cb0e`
+- Worker: `https://looks-api-v2.siddiqmakhalli17.workers.dev`
+- Published: `v2.0.0-rc1` pre-release
 - Verify: `apksigner verify --verbose dist/Looks-2.0.0.apk`
 - Release docs: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md),
   [`docs/INSTALL.md`](docs/INSTALL.md),
@@ -363,12 +366,11 @@ real Worker URL after deploying Firebase rules/indexes and the Worker.
 ## Known limitations
 
 - FCM push delivery was not exercised end to end. The device obtained and stored
-  an FCM token and the Worker built the push request, but
-  `GOOGLE_SERVICE_ACCOUNT_JSON` is not configured, so `/v1/ring` and
-  `/v1/locate` report `pushed: 0`. The RTDB command listener and notification
-  path were verified locally.
-- The signed candidate `dist/Looks-2.0.0.apk` uses the placeholder Worker URL.
-  Rebuild with `-PlooksWorkerUrl=...` after deploying the Worker.
+  an FCM token and the Worker has `GOOGLE_SERVICE_ACCOUNT_JSON` configured; the
+  RTDB command listener and notification path were verified locally, but a real
+  push to a backgrounded/killed app still needs a two-device test.
+- The release APK is built with the real Worker URL and signed for publishing.
+  Rebuild with `-PlooksWorkerUrl=...` only if the Worker host changes.
 - After airplane mode the emulator's RTDB socket sometimes stayed in
   "Reconnecting" until the app process was restarted. The Home **Reconnect**
   action and an app-resume retry were added; physical network-handover testing
@@ -392,9 +394,8 @@ real Worker URL after deploying Firebase rules/indexes and the Worker.
   that runs while location sharing is active. A killed app with sharing off
   will not evaluate places locally.
 - Place alerts notify the acting member's own device and write a circle event.
-  Worker/FCM push to the other members is not wired yet because the Worker
-  service-account secret is not configured; other members see events in-app on
-  Home when their app is open.
+  The Worker push path is deployed and the service-account secret is configured;
+  a real push delivery test to another member is still pending.
 - A place's member subset is captured when the place is saved. Members who join
   later are not added automatically and need the place edited.
 - The app still opens on the Home dashboard; the map is one tap away. Map-first
@@ -412,9 +413,9 @@ real Worker URL after deploying Firebase rules/indexes and the Worker.
   a server-side retention job yet.
 - History pagination was exercised with 30 points; a large 7/30/90-day history
   load still needs a soak test.
-- Production rules, the Firestore history index and the Worker are not deployed
-  yet; a normal debug build cannot create a profile against `looks-b3c51` until
-  the new rules are live.
+- Production rules, the Firestore history index and the Worker are deployed.
+  A production smoke test created a circle, mirrored its RTDB ACL, and wrote
+  live/history data; the temporary test account was deleted afterward.
 - Chat, SOS and check-in are out of scope.
 - Anonymous identity is per install; uninstall/reinstall is a new identity.
   The owner must remove the stale member and issue a new 6-digit PIN.

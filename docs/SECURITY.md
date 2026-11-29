@@ -41,9 +41,10 @@ exploit, a PIN, a Firebase ID token, a service-account key or a user's location.
 
 - App Check is wired for release but not enforced. A sideloaded APK may not
   pass Play Integrity; test before enabling enforcement.
-- Production Firebase rules/indexes and the Worker are not deployed. The
-  signed APK is not production-ready until they are.
-- The Worker service-account secret is not configured, so push delivery is off.
+- Production Firebase rules/indexes and Worker `looks-api-v2` are deployed.
+  Physical-device UAT and the 7-day soak are still pending.
+- The Worker service-account secret is configured, but a real background push
+  delivery test is still pending.
 - Command/join rate limits are in memory per Worker instance, not durable KV.
 - A client can write a command directly to RTDB; Worker rate limits apply only
   to the push path. Client cooldowns are persisted locally.

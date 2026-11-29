@@ -79,13 +79,10 @@
 - **Reinstalled the app:** the anonymous identity is gone. Ask the owner to
   remove the old member and issue a new PIN.
 
-## Production deployment gate
+## Production deployment status
 
-This build is a release candidate. Before distributing it:
-
-- deploy `firebase/firestore.rules`, `firebase/firestore.indexes.json` and
-  `firebase/database.rules.json`;
-- deploy the Worker and configure `GOOGLE_SERVICE_ACCOUNT_JSON`;
-- build the APK with the real `-PlooksWorkerUrl=...`;
-- complete two-phone UAT and the physical-device checks in
-  `docs/KNOWN_ISSUES.md`.
+The `v2.0.0-rc1` pre-release is built against deployed Firestore/RTDB rules and
+Worker `looks-api-v2`, with the service-account secret configured. The APK uses
+the real Worker URL. This is still a pre-release because two-phone UAT and the
+physical-device checks in `docs/KNOWN_ISSUES.md` are pending. Rebuild with
+`-PlooksWorkerUrl=...` only if the Worker host changes.

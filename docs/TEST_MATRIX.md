@@ -30,6 +30,9 @@
 | Reboot and boot reminder | pass: resume notification shown; launch resumed tracking |
 | 200% font scale | pass after fixes: Home buttons stack, Settings values fit, ring screen scrolls |
 | Release build / signing | pass: R8, APK Signature Scheme v2, SHA-256 recorded |
+| Production rules/indexes/RTDB deploy | pass: `firebase deploy` completed |
+| Production Worker deploy + secret | pass: `/health` reports `serviceAccountConfigured:true` |
+| Production smoke test | pass: anonymous auth, profile, Worker circle + ACL, RTDB live, Firestore history; test data deleted |
 
 ## Physical-device gates (pending)
 
@@ -45,8 +48,8 @@
 
 ## Production gates
 
-- Deploy Firestore rules, indexes and RTDB rules.
-- Deploy the Worker and configure `GOOGLE_SERVICE_ACCOUNT_JSON`.
-- Build the release APK with the real Worker URL.
-- Register the release SHA-256 for App Check and restrict the API key.
-- Publish the privacy policy and complete store/sideload review.
+- [x] Deploy Firestore rules, indexes and RTDB rules.
+- [x] Deploy the Worker and configure `GOOGLE_SERVICE_ACCOUNT_JSON`.
+- [x] Build the release APK with the real Worker URL.
+- [ ] Register the release SHA-256 for App Check and restrict the API key.
+- [ ] Publish the privacy policy and complete store/sideload review.
