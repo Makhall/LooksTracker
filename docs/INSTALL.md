@@ -28,8 +28,9 @@
 ## Obtainium
 
 1. Install Obtainium.
-2. Add the Looks GitHub repository URL.
-3. Select the APK asset from releases and enable update checks.
+2. Add `https://github.com/Makhall/LooksTracker`.
+3. Enable **include pre-releases** for the `v2.0.0-rc1` build, select the APK
+   asset and enable update checks.
 4. Keep the same signing key so Android can update in place. A reinstall with a
    different key requires uninstalling and creates a new identity.
 
